@@ -65,7 +65,7 @@
             function calc() {
                 var out = document.getElementById('pst_result'), proc = document.getElementById('pst_proc');
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
-                var n = parseInt(document.getElementById('pst_n').value);
+                var n = document.getElementById('pst_n').valueAsNumber;
                 var d = parseFloat(document.getElementById('pst_d').value);
                 var L = parseFloat(document.getElementById('pst_L').value);
                 var sx = parseFloat(document.getElementById('pst_sx').value);
@@ -77,7 +77,7 @@
                 var pc = parseFloat(document.getElementById('pst_pc').value);
                 var psi = parseFloat(document.getElementById('pst_psi').value);
                 var sAllow = parseFloat(document.getElementById('pst_sallow').value);
-                if (!(n > 0)) return err('桩数必须为正数。');
+                if (!Number.isSafeInteger(n) || n <= 0) return err('桩数必须为正整数。');
                 if (!(L > 0)) return err('桩长必须为正数。');
                 if (!(Bx > 0 && By > 0)) return err('承台尺寸必须为正数。');
                 if (!(Fk > 0)) return err('轴力必须为正数。');

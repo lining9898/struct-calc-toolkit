@@ -61,12 +61,42 @@ def verify_steel(page):
     assert run('scc', '_STEEL_COLUMN_RESULT', secClass='b', N=1e9) is None
 
 
+def verify_piles_and_spans(page):
+    page.evaluate("goTool('pile-bearing')")
+    for sign in (-1, 1):
+        r = page.evaluate("""m => {
+            pb_Mk.value = m; pb_calc.click(); return window._PB_RESULT;
+        }""", sign*200)
+        arms = [-2.25, -.75, .75, 2.25]
+        reactions = [(3600 + 20*5.6*3.6*2)/4 + sign*200*x/sum(a*a for a in arms) for x in arms]
+        assert abs(r['Nkmax'] - max(reactions)) < 1e-8
+        assert abs(r['Nkmin'] - min(reactions)) < 1e-8
+    assert page.evaluate('pb_Mk.value=-10000; pb_calc.click(); _PB_RESULT.Nkmin<0 && !_PB_RESULT.allOk')
+    assert page.evaluate('pb_n.value=1; pb_calc.click(); _PB_RESULT===null')
+    assert page.evaluate('pb_Mk.value=0; pb_calc.click(); _PB_RESULT.Nkmax===_PB_RESULT.Nk_avg')
+    assert page.evaluate('pb_n.value=2.5; pb_calc.click(); _PB_RESULT===null')
+    page.evaluate("goTool('pile-bearing-55003')")
+    results = [page.evaluate("""m => {
+        pb5_Mk.value=m; pb5_MEk.value=m; pb5_calc.click(); return pb5_result.innerText;
+    }""", m) for m in (9000, -9000)]
+    assert results[0] == results[1] and '抗拔' in results[0]
+    page.evaluate("goTool('beam-cont')")
+    page.locator('#cb_L0').fill('7.25')
+    page.locator('#cb_n').fill('4')
+    page.locator('#cb_n').press('Tab')
+    assert page.locator('#cb_L0').input_value() == '7.25'
+    assert page.locator('#cb_L3').count() == 1
+    page.locator('#cb_reset').click()
+    assert page.locator('#cb_L0').input_value() == '4.5'
+
+
 def exercise(page):
     issues = []
     page.on('pageerror', lambda error: issues.append(str(error)))
     page.on('dialog', lambda d: (issues.append(d.message), d.dismiss()))
     page.goto(f'http://127.0.0.1:{server.server_port}/')
     verify_steel(page)
+    verify_piles_and_spans(page)
     tools = page.evaluate("Object.keys(TOOLS)")
     assert len(tools) >= 67
     for width in (375, 1440):
