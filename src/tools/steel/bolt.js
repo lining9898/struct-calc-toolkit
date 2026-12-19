@@ -208,7 +208,7 @@
                 out.innerHTML = html;
                 proc.innerHTML = st.join('');
                 var _p = proc ? proc.closest('.proc-wrap') : document.querySelector('#view .proc-wrap'); if (_p) _p.classList.add('open');
-                window._BL_RESULT = { Nvb: Nvb, Ntb: Ntb, Nv_one: Nv_one, Nt_max: Nt_max, allOk: allOk, steps: st.join('') };
+                window._BOLT_RESULT = { Nvb: Nvb, Ntb: Ntb, Nv_one: Nv_one, Nt_max: Nt_max, allOk: allOk, steps: st.join('') };
             }
             function reset() {
                 document.getElementById('bl_type').value = 'high_fric';

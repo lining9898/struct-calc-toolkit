@@ -164,7 +164,7 @@
                 out.innerHTML = html;
                 proc.innerHTML = st.join('');
                 var _p = proc ? proc.closest('.proc-wrap') : document.querySelector('#view .proc-wrap'); if (_p) _p.classList.add('open');
-                window._ST_RESULT = { sTotal: sTotal, sFinal: sFinal, ok: ok, steps: st.join('') };
+                window._SETTLEMENT_RESULT = { sTotal: sTotal, sFinal: sFinal, ok: ok, steps: st.join('') };
             }
 
             function reset() {
