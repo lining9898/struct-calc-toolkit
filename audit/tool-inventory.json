@@ -4,10 +4,10 @@
     "title": "矩形梁正截面承载力",
     "meta": {
       "standard": "GB/T 50010-2010（2024年版）混凝土结构设计标准",
-      "formulaSource": "6.2.1、6.2.6～6.2.10；未屈服受压筋按6.2.8应变协调",
+      "formulaSource": "第 6.2.1、6.2.6～6.2.10、6.2.14 条",
       "limitations": "矩形截面受弯构件，单筋/双筋，适筋梁",
       "unit": "M:kN·m, As:mm², b,h:mm",
-      "version": "1.0.0"
+      "version": "1.0.1"
     }
   },
   {
@@ -49,7 +49,7 @@
     "meta": {
       "standard": "结构力学三弯矩方程 + GB/T 50010-2010（2024年版）",
       "formulaSource": "6.2.10, 6.3.4",
-      "limitations": "2~10跨等截面连续梁，均布荷载",
+      "limitations": "2~10跨等截面连续梁，各跨均布荷载，活载按跨间布置取包络",
       "unit": "M:kN·m, V:kN, b,h:mm",
       "version": "1.0.0"
     }
@@ -456,8 +456,8 @@
     "meta": {
       "standard": "22G522-1 + GB 55001-2021",
       "formulaSource": "—",
-      "limitations": "钢筋桁架楼承板选型+施工阶段挠度+受弯+叠合面受剪",
-      "unit": "M:kN·m/m, f:mm, τ:N/mm²",
+      "limitations": "三种荷载组合与内置参考限值比较。施工阶段挠度、受弯和叠合面受剪须按实际板型另行验算。",
+      "unit": "荷载:kN/m², 跨度:m",
       "version": "1.0.0"
     }
   },
@@ -465,11 +465,11 @@
     "id": "aac-wall",
     "title": "蒸压加气混凝土外墙板",
     "meta": {
-      "standard": "JGJ/T 17-2020 + T/CECS 553-2018",
-      "formulaSource": "—",
+      "standard": "JGJ/T 17-2020；抗震补充计算采用 T/CECS 553-2018 第5.2.3条和 GB 55002-2021 第4.3.2条",
+      "formulaSource": "3.3.1、5.4.1～5.4.8",
       "limitations": "竖向外墙板，风荷载面外受弯/受剪/抗裂/挠度/地震/节点",
-      "unit": "M:kN·m/m, w:mm, σ:N/mm²",
-      "version": "1.0.0"
+      "unit": "M:kN·m, w:mm, σ:N/mm²",
+      "version": "1.1.0"
     }
   },
   {
@@ -489,9 +489,9 @@
     "meta": {
       "standard": "L22ZG401 预应力混凝土钢管桁架叠合板（鲁2022）",
       "formulaSource": "山东省建筑标准设计图集",
-      "limitations": "叠合板底板选用、荷载等级计算、施工阶段验算",
-      "unit": "跨度:mm, 荷载:kN/m², M:kN·m/m",
-      "version": "1.0.0"
+      "limitations": "标准宽底板表格查询、单项均布活荷载等级估算、简支模型施工荷载效应；未完成承载力、裂缝、挠度及连接验算",
+      "unit": "跨度:mm, 荷载:kN/m², 整板弯矩:kN·m",
+      "version": "1.1.0"
     }
   },
   {
