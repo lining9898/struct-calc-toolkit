@@ -1,0 +1,106 @@
+"""Exercise the static production bundle at two widths and print every tool."""
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+from threading import Thread
+import os
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def verify_steel(page):
+    from random import Random
+    from math import isclose, hypot
+
+    def run(prefix, key, **values):
+        return page.evaluate("""([prefix,key,values]) => {
+            for (const [name,value] of Object.entries(values)) {
+                document.getElementById(prefix+'_'+name).value = value;
+            }
+            document.getElementById(prefix+'_calc').click();
+            return window[key];
+        }""", [prefix, key, values])
+
+    rng = Random(55008)
+    page.evaluate("goTool('bolt')")
+    for _ in range(50):
+        rows, cols = rng.randint(2, 9), rng.randint(1, 5)
+        n = rows * cols
+        x, y, m = [rng.uniform(-500, 500) for _ in range(3)]
+        r = run('bl', '_BOLT_RESULT', n=n, row=rows, N=x, V=y, M=m)
+        arms = [(i - (rows-1)/2)*80 for i in range(rows)] * cols
+        demand = max(100/n + m*1000*a/sum(b*b for b in arms) for a in arms)
+        assert isclose(r['Nt_max'], demand) and isclose(r['Nv_one'], hypot(x, y)/n)
+    assert run('bl', '_BOLT_RESULT', n=6, row=1, M=0, N=0, V=600)['Nv_one'] == 100
+    for invalid in [dict(M=1), dict(M=0, row=4), dict(row=2, n=6.5),
+                    dict(n=6, grade='4.6')]:
+        assert run('bl', '_BOLT_RESULT', **invalid) is None
+        assert not page.locator('#bl_proc').text_content()
+    page.evaluate("goTool('weld')")
+    for sign in (-1, 1):
+        r = run('wd', '_WD_RESULT', M=sign*20)
+        edge = max(abs(80000/2240 + k*20e6*100/(2*5.6*200**3/12)) for k in (-1, 1))
+        assert isclose(r['stress'], hypot(edge/1.22, 150000/2240))
+    assert run('wd', '_WD_RESULT', T=1) is None
+    assert run('wd', '_WD_RESULT', T=0, electrode='E43') is None
+    r = run('wd', '_WD_RESULT', type='butt', n=1, electrode='E50', M=-5)
+    assert isclose(r['stress'], 150000/1600 + 5e6*6/(8*200**2))
+    page.evaluate("goTool('steel-column')")
+    a = run('scc', '_STEEL_COLUMN_RESULT')
+    b = run('scc', '_STEEL_COLUMN_RESULT', Mx=-120, My=-20, V=-80)
+    for field in ('sigma_strength', 'tau', 'sigma_inplane', 'sigma_outplane'):
+        assert a[field] == b[field] > 0
+    assert run('scc', '_STEEL_COLUMN_RESULT', Ly=0) is None
+    assert run('scc', '_STEEL_COLUMN_RESULT', Ly=2, secClass='c') is None
+    assert run('scc', '_STEEL_COLUMN_RESULT', secClass='b', N=1e9) is None
+
+
+def exercise(page):
+    issues = []
+    page.on('pageerror', lambda error: issues.append(str(error)))
+    page.on('dialog', lambda d: (issues.append(d.message), d.dismiss()))
+    page.goto(f'http://127.0.0.1:{server.server_port}/')
+    verify_steel(page)
+    tools = page.evaluate("Object.keys(TOOLS)")
+    assert len(tools) >= 67
+    for width in (375, 1440):
+        page.set_viewport_size({'width': width, 'height': 900})
+        for tool in tools:
+            page.evaluate('id => goTool(id)', tool)
+            button = {'beam-rect-design': 'bd_calc', 'rebar-pick': 'rp_calc',
+                      'l22zg401': 'l22_sel_calc'}.get(tool)
+            if button:
+                page.evaluate('id => document.getElementById(id).click()', button)
+            page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+            state = page.evaluate(r"""() => {
+                const view = document.querySelector('#view');
+                return [CUR_TOOL, document.documentElement.scrollWidth - innerWidth,
+                    view.innerText.length, /NaN|Infinity|undefined/.test(view.innerText)];
+            }""")
+            if state[0] != tool or state[1] > 1 or not state[2] or state[3]:
+                issues.append((width, tool, state))
+            if width == 1440:
+                pdf = page.pdf(format='A4', print_background=True)
+                if not pdf.startswith(b'%PDF') or len(pdf) < 5000:
+                    issues.append(('print', tool))
+                if os.getenv('PRINT_DIR'):
+                    Path(os.environ['PRINT_DIR'], tool + '.pdf').write_bytes(pdf)
+    print(len(tools), 'tools', issues, flush=True)
+    assert not issues
+
+
+with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(root))) as server:
+    Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM', '/usr/bin/chromium'))
+            exercise(browser.new_page())
+            browser.close()
+    finally:
+        server.shutdown()

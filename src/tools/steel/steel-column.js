@@ -74,6 +74,7 @@
                 var b = parseFloat(document.getElementById('scc_b').value);
                 var tw = parseFloat(document.getElementById('scc_tw').value);
                 var tf = parseFloat(document.getElementById('scc_tf').value);
+                if (!(h > 2*tf && tf > 0 && tw > 0 && b > (type === 'box' ? 2 : 1)*tw)) return null;
                 if (type === 'box') {
                     var A = 2*(b*tf + (h-2*tf)*tw);
                     var Ix = (b*Math.pow(h,3) - (b-2*tw)*Math.pow(h-2*tf,3)) / 12;
@@ -90,6 +91,7 @@
             }
             function calc() {
                 var out = document.getElementById('scc_result'), proc = document.getElementById('scc_proc');
+                window._STEEL_COLUMN_RESULT = null;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var sec = getSection();
                 var steel = document.getElementById('scc_steel').value;
@@ -103,6 +105,13 @@
                 var bty_sel = document.getElementById('scc_bty').value;
                 var gammaV = document.getElementById('scc_gamma').value;
                 var secClass = document.getElementById('scc_secClass').value;
+                if (secClass !== 'b') return err('本模型仅有 b 类近似数据，其他截面分类请另行查表。');
+                if (![Lx,Ly,N,Mx,My,V].every(Number.isFinite) || Lx <= 0 || Ly <= 0 || N < 0)
+                    return err('请完整填写荷载，计算长度须为正，轴压力须非负。');
+                // 双轴对称截面取最不利角点和剪应力幅值。
+                Mx = Math.abs(Mx);
+                My = Math.abs(My);
+                V = Math.abs(V);
                 if (!sec || sec.A <= 0) return err('截面参数不合法。');
                 var f = STEEL[steel].f; // MPa
                 var fv = STEEL[steel].fv;
@@ -112,6 +121,8 @@
 
                 var bmx = (bmx_sel === 'custom') ? parseFloat(document.getElementById('scc_bmx_c').value) : parseFloat(bmx_sel);
                 var bty = parseFloat(bty_sel);
+                if (!(bmx > 0 && Number.isFinite(bmx))) return err('等效弯矩系数应为正数。');
+                st.push('<div class="step">弯矩与剪力按绝对值取控制应力。稳定采用 b 类近似，仅作估算，双向弯曲需另行复核。</div>');
                 var gx = (gammaV === 'plas') ? 1.05 : 1.0; // 工字形 x 向塑性发展系数
                 var gy = (gammaV === 'plas') ? 1.2 : 1.0; // y 向
                 // 箱形截面塑性发展系数取 1.05
@@ -130,6 +141,8 @@
                     '；容许 [λ] = 150（受压柱）⇒ ' + (Math.max(lambdaX,lambdaY)<=150 ? tag('ok','长细比满足') : tag('err','长细比超限')) + '</div>');
 
                 // 稳定系数 φx, φy
+                if (!(Math.max(lambdaX, lambdaY) * Math.sqrt(fy / 235) <= 200))
+                    return err('换算长细比超过 b 类近似表上限 200，停止验算。');
                 var phiX = phi_b_class(lambdaX, fy);
                 var phiY = phi_b_class(lambdaY, fy);
                 st.push('<div class="step"><b>③ 轴压稳定系数 φ（' + secClass + ' 类截面）</b>　φ<sub>x</sub> ≈ ' + fmt(phiX,4) + '；φ<sub>y</sub> ≈ ' + fmt(phiY,4) + '</div>');
@@ -139,7 +152,7 @@
                 var sigma_strength = N*1000 / sec.A + Mx*1e6 / (gx * sec.Wx) + My*1e6 / (gy * sec.Wy); // MPa
                 var strOk = sigma_strength <= f;
                 st.push('<div class="step"><b>④ 强度验算（8.1.1）</b>　σ = N/A<sub>n</sub> + M<sub>x</sub>/(γ<sub>x</sub>W<sub>nx</sub>) + M<sub>y</sub>/(γ<sub>y</sub>W<sub>ny</sub>)</div>');
-                st.push('<div class="step">　　σ = ' + fmt(N,0) + '×10³/' + fmt(sec.A,0) + ' + ' + fmt(Mx,0) + '×10⁶/(' + gx + '×' + fmt(sec.Wx,0) + ') + ' + fmt(My,0) + '×10⁶/(' + gy + '×' + fmt(sec.Wy,0) + ') = <b>' + fmt(sigma_strength,1) + ' MPa</b> ≤ f = ' + f + ' MPa ⇒ ' +
+                st.push('<div class="step">　　σ = ' + fmt(N,0) + '×10³/' + fmt(sec.A,0) + ' + ' + fmt(Mx,0) + '×10⁶/(' + gx + '×' + fmt(sec.Wx,0) + ') + ' + fmt(My,0) + '×10⁶/(' + gy + '×' + fmt(sec.Wy,0) + ') = <b>' + fmt(sigma_strength,1) + ' MPa</b> ' + (strOk ? '≤' : '&gt;') + ' f = ' + f + ' MPa ⇒ ' +
                     (strOk ? '满足' + tag('ok','强度满足') : '不满足' + tag('err','强度不足')) + '</div>');
 
                 // 剪应力验算
@@ -147,7 +160,7 @@
                 var Sw = (sec.b * sec.tf * (sec.h/2 - sec.tf/2)) + ((sec.h/2 - sec.tf) * sec.tw * (sec.h/2 - sec.tf)/2); // 简化半截面静矩
                 var tau = V * 1000 * Sw / (sec.Ix * sec.tw); // MPa
                 var shearOk = tau <= fv;
-                st.push('<div class="step"><b>⑤ 剪应力验算</b>　τ = VS/(I·t<sub>w</sub>) = ' + fmt(tau,1) + ' MPa ≤ f<sub>v</sub> = ' + fv + ' MPa ⇒ ' +
+                st.push('<div class="step"><b>⑤ 剪应力验算</b>　τ = VS/(I·t<sub>w</sub>) = ' + fmt(tau,1) + ' MPa ' + (shearOk ? '≤' : '&gt;') + ' f<sub>v</sub> = ' + fv + ' MPa ⇒ ' +
                     (shearOk ? '满足' + tag('ok','抗剪满足') : '不满足' + tag('err','抗剪不足')) + '</div>');
 
                 // 平面内整体稳定（8.2.1-1）
@@ -155,12 +168,13 @@
                 var NEx = Math.PI * Math.PI * E * sec.A / (lambdaX * lambdaX) / 1000; // kN (欧拉临界力)
                 var NEx_prime = NEx / 1.1; // N'_Ex = π²EA/(1.1λx²)
                 var ratioN = N / NEx_prime; // N/N'_Ex
+                if (!(1 - 0.8 * ratioN > 0)) return err('面内稳定放大系数分母非正，超出计算范围。');
                 var ratio1 = N*1000 / (phiX * sec.A);
                 var ratio2 = bmx * Mx * 1e6 / (gx * sec.Wx * (1 - 0.8 * ratioN));
                 var sigma_inplane = ratio1 + ratio2;
                 var inOk = sigma_inplane <= f;
                 st.push('<div class="step"><b>⑥ 平面内整体稳定（8.2.1-1）</b>　N\u2032<sub>Ex</sub> = π²EA/(1.1λ<sub>x</sub>²) = ' + fmt(NEx_prime, 1) + ' kN；N/N\u2032<sub>Ex</sub> = ' + fmt(ratioN,4) + '；β<sub>mx</sub> = ' + bmx + '</div>');
-                st.push('<div class="step">　　σ = N/(φ<sub>x</sub>A) + β<sub>mx</sub>M<sub>x</sub>/(γ<sub>x</sub>W<sub>1x</sub>(1−0.8N/N\u2032<sub>Ex</sub>)) = ' + fmt(sigma_inplane,1) + ' MPa ≤ f ⇒ ' +
+                st.push('<div class="step">　　σ = N/(φ<sub>x</sub>A) + β<sub>mx</sub>M<sub>x</sub>/(γ<sub>x</sub>W<sub>1x</sub>(1−0.8N/N\u2032<sub>Ex</sub>)) = ' + fmt(sigma_inplane,1) + ' MPa ' + (inOk ? '≤' : '&gt;') + ' f ⇒ ' +
                     (inOk ? '满足' + tag('ok','面内稳定') : '不满足' + tag('err','面内失稳')) + '</div>');
 
                 // 平面外整体稳定（8.2.1-2）
@@ -190,7 +204,7 @@
                 sigma_outplane = N*1000 / (phiY * sec.A) + bty * Mx * 1e6 / (phib * sec.Wx) + eta * My * 1e6 / (gy * sec.Wy);
                 var outOk = sigma_outplane <= f;
                 st.push('<div class="step"><b>⑦ 平面外整体稳定（8.2.1-2）</b>　φ<sub>b</sub> ≈ ' + fmt(phib,3) + '（按均匀弯曲近似，仅供估算）；β<sub>ty</sub> = ' + bty + '；η = ' + eta + '</div>');
-                st.push('<div class="step">　　σ = N/(φ<sub>y</sub>A) + β<sub>tx</sub>M<sub>x</sub>/(φ<sub>b</sub>W<sub>1x</sub>) + ηM<sub>y</sub>/(γ<sub>y</sub>W<sub>1y</sub>) = ' + fmt(sigma_outplane,1) + ' MPa ≤ f ⇒ ' +
+                st.push('<div class="step">　　σ = N/(φ<sub>y</sub>A) + β<sub>tx</sub>M<sub>x</sub>/(φ<sub>b</sub>W<sub>1x</sub>) + ηM<sub>y</sub>/(γ<sub>y</sub>W<sub>1y</sub>) = ' + fmt(sigma_outplane,1) + ' MPa ' + (outOk ? '≤' : '&gt;') + ' f ⇒ ' +
                     (outOk ? '满足' + tag('ok','面外稳定') : '不满足' + tag('err','面外失稳')) + '</div>');
 
                 // 局部稳定（宽厚比）
@@ -216,8 +230,8 @@
                 var flangeOk = flangeRatio <= flangeLimit;
                 var webOk = webRatio <= webLimit;
                 st.push('<div class="step"><b>⑧ 局部稳定（宽厚比）</b></div>');
-                st.push('<div class="step">　　翼缘：b\u2032/t<sub>f</sub> = ' + fmt(flangeRatio,1) + ' ≤ ' + fmt(flangeLimit,1) + ' ⇒ ' + (flangeOk ? '满足' + tag('ok','翼缘满足') : '不满足' + tag('err','翼缘超宽')) + '</div>');
-                st.push('<div class="step">　　腹板：h<sub>0</sub>/t<sub>w</sub> = ' + fmt(webRatio,1) + ' ≤ ' + fmt(webLimit,1) + ' ⇒ ' + (webOk ? '满足' + tag('ok','腹板满足') : '不满足' + tag('err','腹板超薄')) + '</div>');
+                st.push('<div class="step">　　翼缘：b\u2032/t<sub>f</sub> = ' + fmt(flangeRatio,1) + ' ' + (flangeOk ? '≤' : '&gt;') + ' ' + fmt(flangeLimit,1) + ' ⇒ ' + (flangeOk ? '满足' + tag('ok','翼缘满足') : '不满足' + tag('err','翼缘超宽')) + '</div>');
+                st.push('<div class="step">　　腹板：h<sub>0</sub>/t<sub>w</sub> = ' + fmt(webRatio,1) + ' ' + (webOk ? '≤' : '&gt;') + ' ' + fmt(webLimit,1) + ' ⇒ ' + (webOk ? '满足' + tag('ok','腹板满足') : '不满足' + tag('err','腹板超薄')) + '</div>');
                 st.push('<div class="step">　　<span style="font-size:12px;color:var(--muted);">注：翼缘限值 ' + (gammaV==='plas'?'13':'15') + '√(235/f<sub>y</sub>) 为受压构件翼缘外伸宽厚比限值（GB 50017-2017 表 8.4.1）。</span></div>');
 
                 var allOk = strOk && shearOk && inOk && outOk && flangeOk && webOk && Math.max(lambdaX,lambdaY) <= 150;
@@ -234,7 +248,7 @@
                 out.innerHTML = html;
                 proc.innerHTML = st.join('');
                 var _p = proc ? proc.closest('.proc-wrap') : document.querySelector('#view .proc-wrap'); if (_p) _p.classList.add('open');
-                window._SC_RESULT = { sec: sec, lambdaX: lambdaX, lambdaY: lambdaY, phiX: phiX, phiY: phiY, sigma_strength: sigma_strength, tau: tau, sigma_inplane: sigma_inplane, sigma_outplane: sigma_outplane, allOk: allOk, steps: st.join('') };
+                window._STEEL_COLUMN_RESULT = { sec: sec, lambdaX: lambdaX, lambdaY: lambdaY, phiX: phiX, phiY: phiY, sigma_strength: sigma_strength, tau: tau, sigma_inplane: sigma_inplane, sigma_outplane: sigma_outplane, allOk: allOk, steps: st.join('') };
             }
             function toggleCustom() {
                 var t = document.getElementById('scc_secType').value;
