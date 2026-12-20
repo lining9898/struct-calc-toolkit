@@ -47,6 +47,21 @@ with sync_playwright() as p:
    assert tree.find('.//w:pgSz',ns).get('{'+ns['w']+'}w')=='11906',id
    assert tree.find('.//w:pgSz',ns).get('{'+ns['w']+'}h')=='16838',id
    assert styles.find('.//w:rFonts',ns).get('{'+ns['w']+'}eastAsia')=='宋体',id
+   assert len(d.sections)==2 and d.paragraphs[5].text=='目录',id
+   assert '工程名称' in d.paragraphs[1].text and '编制单位' in d.paragraphs[2].text,id
+   assert d.sections[1].header.paragraphs[0].text==d.paragraphs[0].text,id
+   assert d.paragraphs[0].text and '计算计算书' not in d.paragraphs[0].text,id
+   assert tree.find('w:body/w:sectPr/w:pgNumType',ns).get('{'+ns['w']+'}start')=='1',id
+   for mar in tree.findall('.//w:pgMar',ns):
+    assert [int(mar.get('{'+ns['w']+'}'+k)) for k in ('left','right','top','bottom')]==[1797,1797,1440,1440],id
+   targets=tree.xpath('//w:bookmarkStart/@w:name',namespaces=ns)
+   refs=tree.xpath('//w:fldSimple/@w:instr',namespaces=ns)
+   assert targets and len(set(targets))==len(targets),id
+   assert targets==[ref.split()[1] for ref in refs if ref.startswith('PAGEREF ')],id
+   assert len(targets)==len([p for p in d.paragraphs if p.style.style_id in ('Heading1','Heading2')]),id
+   assert 'EAF0F6' not in xml and 'w:sz="12"' in xml,id
+   if id=='aac-wall':
+    assert any(t.rows[0].cells[-1].text=='(3-1)' for t in d.tables),id
    for table in tree.findall('.//w:tbl',ns):
     width=sum(int(c.get('{'+ns['w']+'}w')) for c in table.findall('w:tblGrid/w:gridCol',ns))
     parent=table.getparent()
@@ -56,7 +71,7 @@ with sync_playwright() as p:
      padding=sum(int(props.find('w:tcMar/w:'+side,ns).get('{'+ns['w']+'}w')) for side in ('left','right'))
      assert width==cell_width-padding,id
     else:
-     assert width==9638,id
+     assert width==11906-2*1797,id
   assert 'w:vertAlign' in xml or not page.locator('.proc-body sub').count(),id
   results.append({'tool':id,'paragraphs':len(d.paragraphs),'tables':len(d.tables),'bytes':file.stat().st_size})
   print('PASS',id,flush=True)

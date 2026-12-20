@@ -280,7 +280,7 @@
     "meta": {
       "standard": "JGJ 94-2008 建筑桩基技术规范",
       "formulaSource": "5.2.1, 5.2.2",
-      "limitations": "群桩基础，Nk≤Ra, Nkmax≤1.2Ra",
+      "limitations": "单列等间距桩，轴心或单向偏心受压，抗拔须另验",
       "unit": "N:kN, Ra:kN",
       "version": "1.0.0"
     }
