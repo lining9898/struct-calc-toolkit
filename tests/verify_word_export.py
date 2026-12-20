@@ -11,7 +11,7 @@ class Quiet(SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(root)));Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(print('DIALOG',d.message,flush=True),d.dismiss()));page.on('console',lambda m:print('CONSOLE',m.text,flush=True) if m.type=='error' else None)
+ browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox']);page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(print('DIALOG',d.message,flush=True),d.dismiss()));page.on('console',lambda m:print('CONSOLE',m.text,flush=True) if m.type=='error' else None)
  page.goto('http://127.0.0.1:'+str(server.server_port));page.wait_for_timeout(100)
  ids=page.evaluate('Object.keys(TOOLS)');results=[]
  for id in ids:

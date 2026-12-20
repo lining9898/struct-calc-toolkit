@@ -2,14 +2,14 @@ from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from functools import partial
 from threading import Thread
 from pathlib import Path
-import json,math,zipfile
+import json,math,zipfile,os
 from playwright.sync_api import sync_playwright
 class Quiet(SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 root=Path(__file__).resolve().parents[1]
 s=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(root)));Thread(target=s.serve_forever,daemon=True).start()
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);page=b.new_page();errs=[];page.on('pageerror',lambda e:errs.append(str(e)))
+ b=p.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox']);page=b.new_page();errs=[];page.on('pageerror',lambda e:errs.append(str(e)))
  page.goto('http://127.0.0.1:'+str(s.server_port));page.wait_for_timeout(200)
  items=page.evaluate('Object.entries(TOOLS).map(([id,t])=>({id,title:t.title,meta:t.meta}))')
  (root/'audit').mkdir(exist_ok=True);(root/'audit/tool-inventory.json').write_text(json.dumps(items,ensure_ascii=False,indent=2))

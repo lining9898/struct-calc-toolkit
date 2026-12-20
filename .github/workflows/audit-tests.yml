@@ -14,3 +14,19 @@ jobs:
         with:
           node-version: 20
       - run: npm test
+      - run: npm run build -- "$RUNNER_TEMP/struct-build"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright python-docx lxml
+          python -m playwright install --with-deps chromium
+          python - <<'PY' >> "$GITHUB_ENV"
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              print("CHROMIUM=" + p.chromium.executable_path)
+          PY
+      - run: python tests/verify_current_standards.py
+      - run: git diff --exit-code audit/tool-inventory.json
+      - run: BUILD_DIR="$RUNNER_TEMP/struct-build" python tests/verify_matrix.py
+      - run: python tests/verify_word_export.py
