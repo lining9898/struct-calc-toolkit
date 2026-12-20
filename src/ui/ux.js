@@ -391,7 +391,7 @@
             if (typeof window.exportBook === 'function') window.exportBook();
             else alert('计算书导出模块未加载，请刷新页面后重试。');
         });
-        bar.querySelector('#uxPrint').addEventListener('click', function () { window.print(); });
+        bar.querySelector('#uxPrint').addEventListener('click', function () { if (!window.canExportCalculation || window.canExportCalculation()) window.print(); });
     }
 
     /* ===================== 6. 首页快捷块 ===================== */

@@ -197,3 +197,28 @@ body { font-family: var(--font-sans); font-size: 14px; line-height: 1.6; backgro
 @media print { #view .process-document :is(.process-section, .calc-step) { break-inside: avoid; box-shadow: none; } }
 #view .process-document .process-equation { padding: 12px 14px; margin: 8px 0; border: 1px solid var(--hairline); border-radius: 5px; background: var(--canvas-soft); color: var(--ink); font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { #view .process-document .process-equation { padding: 10px; } }
+
+#view:has(.previous-calculation) .tool-head::after {
+  content: "参数已更改，请重新计算。下方仍为上次结果。";
+  display: block;
+  flex-basis: 100%;
+  padding: 8px 12px;
+  background: #fff7e6;
+  color: #824200;
+  font-size: 14px;
+}
+#view:has(.previous-calculation) .tool-head { flex-wrap: wrap; }
+@media screen and (max-width: 600px) {
+  #view :is(input[type="number"], select) { font-size: 16px; min-height: 44px; }
+  #view .result-item .value { min-width: 0; overflow-wrap: anywhere; }
+}
+@media print {
+  #view .tool-head { display: block !important; break-after: avoid; }
+  #view .tool-head :is(.back, .btn-export), #view .proc-copy-btn,
+  #view .btn-group { display: none !important; }
+  #view .proc-body { display: block !important; overflow: visible; }
+  #view .panel:has(.proc-body), #view .process-document .process-section { break-inside: auto; }
+  #view .process-step-title, #view .panel-title { break-after: avoid; }
+  #view .result-item, #view tr { break-inside: avoid; }
+  #view .process-equation { white-space: normal; overflow-wrap: anywhere; }
+}

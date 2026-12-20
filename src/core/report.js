@@ -470,6 +470,7 @@ function buildWordCalcBookHtml(book) {
 }
 
 function exportCalcBookWord() {
+    if (window.canExportCalculation && !window.canExportCalculation()) return;
     if (!window.currentCalcBook) {
         alert('请先完成计算，再导出计算书。');
         return;
@@ -859,6 +860,7 @@ function buildPrecastBook(r, t) {
     return doc;
 }
 function exportBook() {
+    if (window.canExportCalculation && !window.canExportCalculation()) return;
     var t = TOOLS[CUR_TOOL];
     if (!t) { alert('请先进入某个计算模块。'); return; }
     if (CUR_TOOL === 'precast-lift' && window._PL_RESULT) {
@@ -1211,6 +1213,8 @@ function exportBook() {
     var isLift = CUR_TOOL === 'precast-lift';
     var basis = [t.meta && t.meta.standard ? t.meta.standard : '本模块依据尚未记录'];
     if (isLift) basis.push('《装配式混凝土结构技术规程》JGJ 1-2014');
+    if (t.meta && t.meta.formulaSource) basis.push('公式来源（模块标注，需复核） ' + t.meta.formulaSource);
+    if (t.meta && t.meta.limitations) basis.push('适用范围与限制 ' + t.meta.limitations);
     var now = new Date();
     var dateStr = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
     function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }

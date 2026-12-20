@@ -3,6 +3,25 @@
     'use strict';
     var root = document.getElementById('view');
     if (!root) return;
+    // 在计算处理器之前标记旧结果。重算替换结果节点后标记随之消失。
+    function markPrevious(event) {
+        if (!event.target.matches('.field input, .field select, input[type="number"]')) return;
+        var row = root.querySelector('.result-item, .proc-body .step');
+        if (row) row.classList.add('previous-calculation');
+    }
+    root.addEventListener('input', markPrevious, true);
+    root.addEventListener('change', function (event) {
+        // 数值输入失焦时 change 晚于 input，避免误标已实时重算的结果。
+        if (event.target.matches('select')) markPrevious(event);
+    }, true);
+    window.canExportCalculation = function () {
+        if (root.querySelector('.previous-calculation') ||
+            (root.querySelector('.error-box') && !root.querySelector('.result-item, .proc-body .step'))) {
+            alert('参数已更改或输入有误，请先按当前参数重新计算。');
+            return false;
+        }
+        return true;
+    };
     var headingPattern = /^(?:[①-⑳]|\d+[.、．]|[一二三四五六七八九十]+[、．])/;
     function headingOf(step) {
         var first = step.firstElementChild;

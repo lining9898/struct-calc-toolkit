@@ -5,7 +5,7 @@
     var tool = {
         title: '桩基竖向承载力验算',
         sub: '群桩 N_k ≤ R_a / N_kmax ≤ 1.2R_a · 承台效应 · JGJ 94-2008 第 5.1 / 5.2 条',
-        meta: {"standard": "JGJ 94-2008 建筑桩基技术规范", "formulaSource": "5.2.1, 5.2.2", "limitations": "群桩基础，平均值满足a, 最大值满足a", "unit": "N:kN, Ra:kN", "version": "1.0.0"},
+        meta: {"standard": "JGJ 94-2008 建筑桩基技术规范", "formulaSource": "5.2.1, 5.2.2", "limitations": "单列等间距桩，轴心或单向偏心受压，抗拔须另验", "unit": "N:kN, Ra:kN", "version": "1.0.0"},
         render: function () {
             return '<div class="panel"><div class="panel-title">基础与荷载参数</div>' +
                 '<form id="f-pb"><div class="grid2">' +

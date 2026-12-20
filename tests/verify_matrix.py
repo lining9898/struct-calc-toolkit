@@ -6,7 +6,7 @@ from threading import Thread
 import os
 from playwright.sync_api import sync_playwright
 
-root = Path(__file__).resolve().parents[1]
+root = Path(os.getenv("BUILD_DIR", Path(__file__).resolve().parents[1]))
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -95,6 +95,13 @@ def exercise(page):
     page.on('pageerror', lambda error: issues.append(str(error)))
     page.on('dialog', lambda d: (issues.append(d.message), d.dismiss()))
     page.goto(f'http://127.0.0.1:{server.server_port}/')
+    page.evaluate("goTool('bolt')")
+    page.locator('#bl_V').fill('50')
+    page.evaluate("exportBook()")
+    assert len(issues) == 1 and '重新计算' in issues[0], issues
+    issues.clear()
+    page.locator('#bl_calc').click()
+    assert page.evaluate('canExportCalculation()')
     verify_steel(page)
     verify_piles_and_spans(page)
     tools = page.evaluate("Object.keys(TOOLS)")
