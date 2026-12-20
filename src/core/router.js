@@ -115,6 +115,7 @@ function renderTool(id) {
     if (be) be.addEventListener('click', exportBook);
     // 交互增强层：收藏 / 参数方案 / 最近使用（ui/ux.js）
     if (window.UX && window.UX.onToolRendered) window.UX.onToolRendered(id);
+    if (window.refreshInputConditions) window.refreshInputConditions();
 }
 // 暴露到全局，供 AI 助手等外部模块调用
 window.renderTool = renderTool;

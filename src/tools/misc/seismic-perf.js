@@ -61,16 +61,21 @@
             function calc() {
                 var out = document.getElementById('sp_result');
                 var proc = document.getElementById('sp_proc');
-                if (!checkCalculationFields(['sp_SGE', 'sp_SEhk', 'sp_SEvk', 'sp_Swk'], out, proc)) return;
+                var loads = ['sp_SGE'];
+                var direction = document.getElementById('sp_seis_dir').value;
+                if (direction !== 'v') loads.push('sp_SEhk');
+                if (direction !== 'h') loads.push('sp_SEvk');
+                if (Number(document.getElementById('sp_wind_ctrl').value)) loads.push('sp_Swk');
+                if (!checkCalculationFields(loads, out, proc)) return;
                 var matrixDiv = document.getElementById('sp_matrix');
                 var perfV = document.getElementById('sp_perf').value;
                 var intensity = document.getElementById('sp_intensity').value;
                 var level = document.getElementById('sp_level').value;
                 var SGE = parseFloat(document.getElementById('sp_SGE').value);
-                var SEhk = parseFloat(document.getElementById('sp_SEhk').value);
-                var SEvk = parseFloat(document.getElementById('sp_SEvk').value);
-                var Swk = parseFloat(document.getElementById('sp_Swk').value);
-                var seisDir = document.getElementById('sp_seis_dir').value;
+                var SEhk = !loads.includes('sp_SEhk') ? 0 : parseFloat(document.getElementById('sp_SEhk').value);
+                var SEvk = !loads.includes('sp_SEvk') ? 0 : parseFloat(document.getElementById('sp_SEvk').value);
+                var Swk = !loads.includes('sp_Swk') ? 0 : parseFloat(document.getElementById('sp_Swk').value);
+                var seisDir = direction;
                 var psi_w = parseFloat(document.getElementById('sp_wind_ctrl').value);
                 var version = document.getElementById('sp_version').value;
                 var st = [];

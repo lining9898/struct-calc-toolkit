@@ -97,6 +97,53 @@ def verify_piles_and_spans(page):
     assert page.locator('#cb_L0').input_value() == '4.5'
 
 
+def verify_conditions(page):
+    # Switch conditions on the actual form, including return to the original input.
+    def switch(tool, control, choice, visible, hidden):
+        page.evaluate('id=>goTool(id)', tool)
+        page.locator('#' + control).select_option(choice)
+        for key in visible + hidden:
+            field = page.locator('#' + key)
+            assert field.count() == 1
+            assert field.is_visible() == (key in visible), (tool, key)
+            assert field.evaluate('x=>x.required') == (key in visible), (tool, key)
+
+    for width in (375, 1440):
+        page.set_viewport_size({'width': width, 'height': 900})
+        switch('steel-beam', 'sb_secType', 'custom', ['sb_h', 'sb_tf', 'sb_steel'], ['sb_hSection', 'sb_iSection'])
+        switch('steel-column', 'scc_secType', 'I', ['scc_iSection', 'scc_Lx'], ['scc_hSection', 'scc_h'])
+        switch('aac-wall', 'aw_seis', 'y', ['aw_amax', 'aw_psiW_seis'], [])
+        page.locator('#aw_amax').fill('0.16')
+        page.locator('#aw_seis').select_option('n')
+        assert page.locator('#aw_amax').is_hidden()
+        page.locator('#aw_seis').select_option('y')
+        assert page.locator('#aw_amax').input_value() == '0.16'
+        switch('weld', 'wd_dir', 'oblique', ['wd_theta'], [])
+        switch('crack-width', 'cw_type', 'tee', ['cw_bf','cw_hf'], [])
+        switch('bolt', 'bl_type', 'high_bear', ['bl_t','bl_steel'], ['bl_mu'])
+        switch('punching', 'pc_shape', 'circ', ['pc_bc'], ['pc_hc','pc_aspect'])
+        switch('rebar-pick', 'rp_mode', 'slab', ['rp_As'], ['rp_maxN'])
+        assert 'mm²/m' in page.locator('label[for=rp_As]').text_content()
+        switch('embed-plate', 'ep_loadCase', 'shear', ['ep_V'], ['ep_M','ep_N'])
+        switch('seismic-perf', 'sp_seis_dir', 'v', ['sp_SEvk'], ['sp_SEhk'])
+        switch('pile-bearing', 'pb_comp', 'yes', ['pb_etaC','pb_fak'], [])
+        switch('floor-live', 'fl_member', 'slab', ['fl_cat'], ['fl_A','fl_floors'])
+        switch('wind-snow', 'ws_calcMz', 'yes', ['ws_B','ws_H'], [])
+        switch('bearing-cap', 'bc_type', 'strip', ['bc_b'], ['bc_l'])
+        assert 'kN/m' in page.locator('label[for=bc_Fk]').text_content()
+        for moment in (-30, 30):
+            result = page.evaluate("""m=>{
+                bc_b.value=2; bc_Fk.value=200; bc_Gk.value=40;
+                bc_Mk.value=m; bc_calc.click(); return _BC_RESULT;
+            }""", moment)
+            # 1 m long by 2 m wide. W = I/y = (1*2³/12)/1.
+            assert result['A'] == 2 and result['pkmax'] == 165
+        assert page.evaluate('bc_Mk.value=240; bc_calc.click(); _BC_RESULT===null')
+        page.locator('#bc_type').select_option('rect')
+        assert page.locator('#bc_l').is_visible()
+        assert page.locator('#bc_l').input_value() == '3.6'
+
+
 def verify_numeric_edges(page, tools):
     total = 0
     for tool in tools:
@@ -151,6 +198,7 @@ def exercise(page):
         assert f'{period:.3f} s' in page.locator('#iso_result').inner_text()
     page.evaluate('iso_n.value=2.5; iso_calc.click()')
     assert not page.locator('#iso_proc').text_content()
+    verify_conditions(page)
     verify_steel(page)
     verify_piles_and_spans(page)
     tools = page.evaluate("Object.keys(TOOLS)")

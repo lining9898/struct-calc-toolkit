@@ -222,3 +222,29 @@ body { font-family: var(--font-sans); font-size: 14px; line-height: 1.6; backgro
   #view .result-item, #view tr { break-inside: avoid; }
   #view .process-equation { white-space: normal; overflow-wrap: anywhere; }
 }
+
+#view .field[hidden] { display: none !important; }
+#view .field:has(:required) > label::after {
+  content: " *";
+  color: #a84027;
+  font-size: 12px;
+}
+#view .field :is(input, select):user-invalid {
+  outline: 1px solid #b64528;
+  background-color: #fff8f5;
+}
+#view .input-key {
+  display: inline-block;
+  margin-inline-start: 12px;
+  color: var(--ink-mute);
+  font-size: 12px;
+  font-weight: 400;
+}
+@media print {
+  #view .input-key, #view .field:has(:required) > label::after { display: none; }
+}
+#view .field:has([aria-invalid="true"]:required)::after {
+  content: "此项必填，请补充当前工况的数值。";
+  color: #a84027;
+  font-size: 12px;
+}

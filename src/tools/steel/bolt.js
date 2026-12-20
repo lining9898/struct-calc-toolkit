@@ -80,7 +80,7 @@
                 var V = parseFloat(document.getElementById('bl_V').value);
                 var T = parseFloat(document.getElementById('bl_T').value);
                 var M = parseFloat(document.getElementById('bl_M').value);
-                if (![p,t,N,V,T,M].every(Number.isFinite) || p <= 0 || t <= 0 || T < 0)
+                if (![p,N,V,T,M].every(Number.isFinite) || p <= 0 || (typeV !== 'high_fric' && !(t > 0)) || T < 0)
                     return err('间距与板厚须为正，请完整输入荷载，外拉力须非负。');
                 if (!Number.isSafeInteger(n) || !Number.isSafeInteger(nrow) || nrow <= 0 || n <= 0 || n % nrow)
                     return err('数量与排数须为正整数，且每排螺栓数量须相同。');

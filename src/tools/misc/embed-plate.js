@@ -49,7 +49,12 @@
             function calc() {
                 var out = document.getElementById('ep_result'), proc = document.getElementById('ep_proc');
                 window._EP_RESULT = null;
-                if (!checkCalculationFields(['ep_B', 'ep_t', 'ep_s', 'ep_N', 'ep_V', 'ep_M'], out, proc, ['ep_s', 'ep_B', 'ep_t'])) return;
+                var mode = document.getElementById('ep_loadCase').value;
+                var loads = ['ep_B', 'ep_t', 'ep_s'];
+                if (mode !== 'shear') loads.push('ep_N');
+                if (mode !== 'tension') loads.push('ep_V');
+                if (mode === 'bend') loads.push('ep_M');
+                if (!checkCalculationFields(loads, out, proc, ['ep_s', 'ep_B', 'ep_t'])) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var Bp = parseFloat(document.getElementById('ep_B').value);
                 var tp = parseFloat(document.getElementById('ep_t').value);
@@ -60,10 +65,10 @@
                 var conV = document.getElementById('ep_con').value;
                 var steelV = document.getElementById('ep_steel').value;
                 var a_edge = parseFloat(document.getElementById('ep_as').value);
-                var N = parseFloat(document.getElementById('ep_N').value);
-                var V = parseFloat(document.getElementById('ep_V').value);
-                var M = parseFloat(document.getElementById('ep_M').value);
-                var loadV = document.getElementById('ep_loadCase').value;
+                var N = !loads.includes('ep_N') ? 0 : parseFloat(document.getElementById('ep_N').value);
+                var V = !loads.includes('ep_V') ? 0 : parseFloat(document.getElementById('ep_V').value);
+                var M = !loads.includes('ep_M') ? 0 : parseFloat(document.getElementById('ep_M').value);
+                var loadV = mode;
                 if (!(d > 0 && n > 0 && Number.isSafeInteger(n))) return err('锚筋直径必须为正，根数须为正整数。');
                 var con = CONCRETE[conV];
                 var fc = con.fc, f_c = fc;

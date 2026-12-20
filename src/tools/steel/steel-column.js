@@ -252,16 +252,16 @@
             }
             function toggleCustom() {
                 var t = document.getElementById('scc_secType').value;
-                var hsec = document.getElementById('scc_hSection').parentElement.parentElement;
-                var isec = document.getElementById('scc_iSection').parentElement.parentElement;
-                var hInp = document.getElementById('scc_h').parentElement.parentElement;
+                var hsec = document.getElementById('scc_hSection').closest('.field');
+                var isec = document.getElementById('scc_iSection').closest('.field');
+                var hInp = document.getElementById('scc_h').closest('.field');
                 hsec.style.display = (t === 'H') ? '' : 'none';
                 isec.style.display = (t === 'I') ? '' : 'none';
                 hInp.style.gridColumn = (t === 'H' || t === 'I') ? '1 / -1' : 'auto';
                 // 显示自定义字段
                 var fields = ['scc_h','scc_b','scc_tw','scc_tf'];
                 for (var i = 0; i < fields.length; i++) {
-                    var el = document.getElementById(fields[i]).parentElement.parentElement;
+                    var el = document.getElementById(fields[i]).closest('.field');
                     el.style.display = (t === 'H' || t === 'I') ? 'none' : '';
                 }
                 calc();

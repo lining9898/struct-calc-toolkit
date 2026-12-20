@@ -38,7 +38,7 @@
 
                 var shape = document.getElementById('pc_shape').value;
                 var bc = parseFloat(document.getElementById('pc_bc').value);
-                var hc = parseFloat(document.getElementById('pc_hc').value);
+                var hc = shape === 'circ' ? bc : parseFloat(document.getElementById('pc_hc').value);
                 var h = parseFloat(document.getElementById('pc_h').value);
                 var h0 = parseFloat(document.getElementById('pc_h0').value);
                 var B = parseFloat(document.getElementById('pc_B').value);
@@ -56,7 +56,7 @@
                 if (con.fc < CONCRETE.C25.fc) return err('钢筋混凝土板强度等级不得低于 C25。');
                 if (alpha_s !== 40) return err('本模块仅支持中柱完整计算周长；边柱、角柱须另按板边界确定周长。');
                 if (shape === 'rect' && hc < bc) return err('长边 hc 应不小于短边 bc。');
-                if (shape === 'rect' && Math.abs(beta_s - hc / bc) > 0.001) return err('输入的长短边比必须与柱截面尺寸一致。');
+                if (shape === 'rect' && (!Number.isFinite(beta_s) || Math.abs(beta_s - hc / bc) > 0.001)) return err('输入的长短边比必须与柱截面尺寸一致。');
                 if (shape === 'rect' && hc / bc > 4) return err('长短边比超过规范建议范围，需专项分析。');
                 if (B * 1000 <= bc + h0 || L * 1000 <= (shape === 'rect' ? hc : bc) + h0) return err('计算周长超出板边界，不能采用完整中柱周长。');
                 beta_s = shape === 'rect' ? Math.max(2, hc / bc) : 2;
