@@ -340,3 +340,9 @@ function checkCalculationFields(ids, out, proc, positive) {
     }
     return true;
 }
+
+// 土层名既出现在输入框属性中，也出现在 HTML 结果表中。
+function escapeLayerName(name) {
+    return String(name).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}

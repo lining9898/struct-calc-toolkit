@@ -45,7 +45,7 @@
                 var html = '';
                 for (var i = 0; i < layers.length; i++) {
                     html += '<div style="display:grid;grid-template-columns: 2fr 1fr 1fr;gap:10px;margin-bottom:10px;align-items:end;">' +
-                        '<div class="field"><label>第 ' + (i+1) + ' 层名称</label><input type="text" value="' + layers[i].name + '" data-layer="' + i + '" data-key="name"></div>' +
+                        '<div class="field"><label>第 ' + (i+1) + ' 层名称</label><input type="text" value="' + escapeLayerName(layers[i].name) + '" data-layer="' + i + '" data-key="name"></div>' +
                         '<div class="field"><label>厚度 h<sub>i</sub> (m)</label><input type="number" step="0.1" value="' + layers[i].h + '" data-layer="' + i + '" data-key="h"></div>' +
                         '<div class="field"><label>压缩模量 E<sub>s</sub> (MPa)</label><input type="number" step="0.1" value="' + layers[i].Es + '" data-layer="' + i + '" data-key="Es"></div>' +
                         '</div>';
@@ -139,7 +139,7 @@
                     // 以上推导：p0(kPa) * hi(m) * α / (Es(MPa)*1000) 得到 m，×1000 得到 mm => p0*hi*α / Es (mm)
                     sTotal += si;
                     zCum = zBot;
-                    layerRows += '<tr><td>' + (i+1) + '</td><td>' + layers[i].name + '</td><td>' + fmt(hi,2) + '</td>' +
+                    layerRows += '<tr><td>' + (i+1) + '</td><td>' + escapeLayerName(layers[i].name) + '</td><td>' + fmt(hi,2) + '</td>' +
                         '<td>' + fmt(Esi,1) + '</td><td>' + fmt(alphaAvg,4) + '</td><td>' + fmt(si,2) + '</td></tr>';
                 }
 
