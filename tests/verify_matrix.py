@@ -27,6 +27,13 @@ def verify_steel(page):
             return window[key];
         }""", [prefix, key, values])
 
+    page.evaluate("goTool('anchor-bolt')")
+    for shear, ok in [(240, True), (-240, True), (-241, False)]:
+        r = run('ab', '_AB_RESULT', M=0, V=shear)
+        assert r['sigma_cmax'] == 4 and r['T_bolt'] == 0 and r['allOk'] is ok
+    assert run('ab', '_AB_RESULT', N=0) is None
+    assert run('ab', '_AB_RESULT', N=600, z=150) is None
+
     rng = Random(55008)
     page.evaluate("goTool('bolt')")
     for _ in range(50):
