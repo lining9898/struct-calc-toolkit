@@ -49,6 +49,7 @@
             function calc() {
                 var out = document.getElementById('jc_result');
                 var proc = document.getElementById('jc_proc');
+                if (!checkCalculationFields(['jc_bb', 'jc_hb', 'jc_bc', 'jc_hc', 'jc_Hc', 'jc_Mb', 'jc_N', 'jc_concrete', 'jc_fyv', 'jc_Asvj', 'jc_s'], out, proc, ['jc_bc', 'jc_s', 'jc_bb', 'jc_hb', 'jc_hc', 'jc_Hc', 'jc_concrete', 'jc_fyv'])) return;
                 var grade = document.getElementById('jc_grade').value;
                 var shape = document.getElementById('jc_shape').value;
                 var bb = parseFloat(document.getElementById('jc_bb').value);

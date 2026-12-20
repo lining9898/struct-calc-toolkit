@@ -64,6 +64,8 @@
 
             function calc() {
                 var out = document.getElementById('pst_result'), proc = document.getElementById('pst_proc');
+                window._PST_RESULT = null;
+                if (!checkCalculationFields(['pst_psi'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var n = document.getElementById('pst_n').valueAsNumber;
                 var d = parseFloat(document.getElementById('pst_d').value);

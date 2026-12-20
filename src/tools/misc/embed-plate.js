@@ -48,11 +48,13 @@
         bind: function () {
             function calc() {
                 var out = document.getElementById('ep_result'), proc = document.getElementById('ep_proc');
+                window._EP_RESULT = null;
+                if (!checkCalculationFields(['ep_B', 'ep_t', 'ep_s', 'ep_N', 'ep_V', 'ep_M'], out, proc, ['ep_s', 'ep_B', 'ep_t'])) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var Bp = parseFloat(document.getElementById('ep_B').value);
                 var tp = parseFloat(document.getElementById('ep_t').value);
                 var d = parseFloat(document.getElementById('ep_d').value);
-                var n = parseInt(document.getElementById('ep_n').value);
+                var n = document.getElementById('ep_n').valueAsNumber;
                 var arrV = document.getElementById('ep_arrange').value;
                 var s = parseFloat(document.getElementById('ep_s').value);
                 var conV = document.getElementById('ep_con').value;
@@ -62,7 +64,7 @@
                 var V = parseFloat(document.getElementById('ep_V').value);
                 var M = parseFloat(document.getElementById('ep_M').value);
                 var loadV = document.getElementById('ep_loadCase').value;
-                if (!(d > 0 && n > 0)) return err('锚筋直径和根数必须为正数。');
+                if (!(d > 0 && n > 0 && Number.isSafeInteger(n))) return err('锚筋直径必须为正，根数须为正整数。');
                 var con = CONCRETE[conV];
                 var fc = con.fc, f_c = fc;
                 var fy_map = { 'HPB300': 270, 'HRB400': 360, 'HRB500': 435 };

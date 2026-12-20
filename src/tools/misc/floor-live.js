@@ -58,6 +58,11 @@
                 var A = parseFloat(document.getElementById('fl_A').value);
                 var member = document.getElementById('fl_member').value;
                 var floors = parseFloat(document.getElementById('fl_floors').value);
+                if (!(A > 0 && (member !== 'column' || (Number.isSafeInteger(floors) && floors > 0)))) {
+                    out.innerHTML = '<div class="error-box">从属面积须为正，楼层数须为正整数。</div>';
+                    proc.innerHTML = '';
+                    return;
+                }
                 var st = [];
 
                 // 活荷载数据表（表5.1.1 + 表5.3.1）

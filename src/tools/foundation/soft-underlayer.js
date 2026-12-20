@@ -39,6 +39,7 @@
             function calc() {
                 var out = document.getElementById('su_result');
                 var proc = document.getElementById('su_proc');
+                if (!checkCalculationFields(['su_b', 'su_l', 'su_d', 'su_z', 'su_Es1', 'su_Es2', 'su_gamma_m', 'su_dz'], out, proc, ['su_b', 'su_l', 'su_Es1', 'su_Es2'])) return;
                 var typeV = document.getElementById('su_type').value;
                 var b = parseFloat(document.getElementById('su_b').value);
                 var l = parseFloat(document.getElementById('su_l').value);

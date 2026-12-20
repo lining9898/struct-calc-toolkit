@@ -61,6 +61,7 @@
             function calc() {
                 var out = document.getElementById('sp_result');
                 var proc = document.getElementById('sp_proc');
+                if (!checkCalculationFields(['sp_SGE', 'sp_SEhk', 'sp_SEvk', 'sp_Swk'], out, proc)) return;
                 var matrixDiv = document.getElementById('sp_matrix');
                 var perfV = document.getElementById('sp_perf').value;
                 var intensity = document.getElementById('sp_intensity').value;

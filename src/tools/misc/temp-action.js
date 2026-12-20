@@ -34,6 +34,7 @@
             function calc() {
                 var out = document.getElementById('ta_result');
                 var proc = document.getElementById('ta_proc');
+                if (!checkCalculationFields(['ta_Tsmax', 'ta_Tsmin', 'ta_T0max', 'ta_T0min', 'ta_L'], out, proc)) return;
                 var mat = document.getElementById('ta_material').value;
                 var Tsmax = parseFloat(document.getElementById('ta_Tsmax').value);
                 var Tsmin = parseFloat(document.getElementById('ta_Tsmin').value);

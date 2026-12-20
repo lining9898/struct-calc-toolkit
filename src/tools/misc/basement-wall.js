@@ -20,7 +20,7 @@
                     { v: 'fix', t: '下端嵌固（固定支座）' },
                     { v: 'hinge', t: '下端铰接' }
                 ], 'fix')) +
-                numField('bw_hw', '地下水位距墙顶 h<sub>w</sub>', 'm', 2.0, '从墙顶到地下水位距离；0 表示无地下水') +
+                numField('bw_hw', '地下水位距墙顶 h<sub>w</sub>', 'm', 2.0, '从墙顶到地下水位距离；0 表示水位在墙顶，无地下水时填墙高') +
                 selField('bw_con', '混凝土等级', conOpts('C30')) +
                 selField('bw_steel', '钢筋等级', opts([{ v: 'HRB400', t: 'HRB400' }, { v: 'HRB500', t: 'HRB500' }], 'HRB400')) +
                 numField('bw_as', '受拉钢筋合力点 a<sub>s</sub>', 'mm', 40) +
@@ -64,6 +64,8 @@
                 var k0 = parseFloat(document.getElementById('bw_k0').value);
                 var actV = document.getElementById('bw_active').value;
                 if (!(h > 0 && H > 0)) return err('墙厚和墙高必须为正数。');
+                window._BW_RESULT = null;
+                if (!(hw >= 0)) return err('地下水位距墙顶的距离须为非负数。');
                 if (hw > H) hw = H;
                 var con = CONCRETE[conV];
                 var materialError = concreteRebarError(con, REBAR_FLEX[steelV]);

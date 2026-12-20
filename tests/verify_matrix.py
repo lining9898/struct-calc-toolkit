@@ -90,6 +90,39 @@ def verify_piles_and_spans(page):
     assert page.locator('#cb_L0').input_value() == '4.5'
 
 
+def verify_numeric_edges(page, tools):
+    total = 0
+    for tool in tools:
+        result = page.evaluate(r"""id => {
+            goTool(id);
+            const form = document.getElementById('view');
+            const btn = form.querySelector('button[id$="_calc"]');
+            const failures = [];
+            let count = 0;
+            if (btn) {
+                for (const field of form.querySelectorAll('input[type=number]')) {
+                    if (!field.isConnected || field.disabled || !field.id || !field.value) continue;
+                    const original = field.value;
+                    for (const value of ['', '0']) {
+                        field.value = value;
+                        btn.click();
+                        count++;
+                        const rows = form.querySelectorAll('.result-item,.proc-body');
+                        if (Array.from(rows).some(row => /NaN|Infinity|undefined/.test(row.textContent))) {
+                            failures.push([field.id, value]);
+                        }
+                    }
+                    field.value = original;
+                }
+            }
+            return {count, failures};
+        }""", tool)
+        total += result['count']
+        assert not result['failures'], (tool, result)
+    assert total > 0
+    print(total, 'blank and zero input checks', flush=True)
+
+
 def exercise(page):
     issues = []
     page.on('pageerror', lambda error: issues.append(str(error)))
@@ -115,6 +148,7 @@ def exercise(page):
     verify_piles_and_spans(page)
     tools = page.evaluate("Object.keys(TOOLS)")
     assert len(tools) >= 67
+    verify_numeric_edges(page, tools)
     for width in (375, 1440):
         page.set_viewport_size({'width': width, 'height': 900})
         for tool in tools:

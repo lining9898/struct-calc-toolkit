@@ -39,6 +39,8 @@
         bind: function () {
             function calc() {
                 var out = document.getElementById('ab_result'), proc = document.getElementById('ab_proc');
+                window._AB_RESULT = null;
+                if (!checkCalculationFields(['ab_V', 'ab_fmu'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var B = parseFloat(document.getElementById('ab_Bx').value); // mm, 弯矩方向长度
                 var L = parseFloat(document.getElementById('ab_By').value); // mm, 垂直弯矩方向宽度

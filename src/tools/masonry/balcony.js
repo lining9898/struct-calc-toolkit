@@ -37,6 +37,8 @@
         bind: function () {
             function calc() {
                 var out = document.getElementById('ba_result'), proc = document.getElementById('ba_proc');
+                window._BA_RESULT = null;
+                if (!checkCalculationFields(['ba_gk', 'ba_qk'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var kindV = document.getElementById('ba_kind').value;
                 var L = parseFloat(document.getElementById('ba_L').value) / 1000; // m

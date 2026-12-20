@@ -52,6 +52,8 @@
 
             function calc() {
                 var out = document.getElementById('rf_result'), proc = document.getElementById('rf_proc');
+                window._RF_RESULT = null;
+                if (!checkCalculationFields(['rf_d', 'rf_etaD', 'rf_gammaM', 'rf_gammaG'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var bw = parseFloat(document.getElementById('rf_bw').value); // mm
                 var Fk = parseFloat(document.getElementById('rf_Fk').value); // kN/m

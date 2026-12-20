@@ -48,6 +48,7 @@
             function calc() {
                 var out = document.getElementById('cl_result');
                 var proc = document.getElementById('cl_proc');
+                if (!checkCalculationFields(['cl_Q', 'cl_m', 'cl_Pmax', 'cl_Pmin', 'cl_nw'], out, proc)) return;
                 var type = document.getElementById('cl_type').value;
                 var grade = document.getElementById('cl_grade').value;
                 var Q = parseFloat(document.getElementById('cl_Q').value);

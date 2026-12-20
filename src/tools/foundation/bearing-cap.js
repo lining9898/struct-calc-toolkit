@@ -39,6 +39,8 @@
         bind: function () {
             function calc() {
                 var out = document.getElementById('bc_result'), proc = document.getElementById('bc_proc');
+                window._BC_RESULT = null;
+                if (!checkCalculationFields(['bc_etaD', 'bc_gammaM'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var typeV = document.getElementById('bc_type').value;
                 var b = parseFloat(document.getElementById('bc_b').value);

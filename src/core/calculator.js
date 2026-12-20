@@ -320,3 +320,23 @@ function designBeamRectSection(p) {
 }
 
 console.log('[Core] calculator.js loaded. 共享辅助函数就绪。');
+
+// 仅检查当前算法实际使用的必填数字。零值是否合法由各模块的适用条件确定。
+function checkCalculationFields(ids, out, proc, positive) {
+    for (var id of ids) {
+        var field = document.getElementById(id);
+        var value = field.valueAsNumber;
+        var needsPositive = positive && positive.includes(id);
+        if (Number.isFinite(value) && (!needsPositive || value > 0)) continue;
+        var label = document.querySelector('label[for="' + id + '"]');
+        var error = document.createElement('div');
+        error.className = 'error-box';
+        error.setAttribute('role', 'alert');
+        error.textContent = (label ? label.textContent : id) +
+            (needsPositive ? ' 必须为正数。' : ' 请输入有效数值，无荷载请填 0。');
+        out.replaceChildren(error);
+        proc.replaceChildren();
+        return false;
+    }
+    return true;
+}

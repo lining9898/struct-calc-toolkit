@@ -78,6 +78,8 @@
             }
             function calc() {
                 var out = document.getElementById('sk_result'), proc = document.getElementById('sk_proc');
+                window._SK_RESULT = null;
+                if (!checkCalculationFields(['sk_accel', 'sk_height'], out, proc)) return;
                 var city = document.getElementById('sk_city').value;
                 var intensity = document.getElementById('sk_intensity').value;
                 var accel = parseFloat(document.getElementById('sk_accel').value);

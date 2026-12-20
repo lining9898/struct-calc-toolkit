@@ -35,6 +35,8 @@
             function calc() {
                 var out = document.getElementById('db_result');
                 var proc = document.getElementById('db_proc');
+                window._DB_RESULT = null;
+                if (!checkCalculationFields(['db_ash'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
 
                 var b = parseFloat(document.getElementById('db_b').value);
