@@ -110,6 +110,16 @@ def verify_conditions(page):
 
     for width in (375, 1440):
         page.set_viewport_size({'width': width, 'height': 900})
+        page.evaluate("goTool('beam-rect')")
+        page.locator('#r_AsP').fill('500')
+        assert page.locator('#r_as2').is_visible()
+        page.locator('#r_as2').fill('')
+        page.locator('#r_calc').click()
+        assert page.locator('#r_as2').get_attribute('aria-invalid') == 'true'
+        page.locator('#r_AsP').fill('0')
+        assert page.locator('#r_as2').is_hidden()
+        page.locator('#r_calc').click()
+        assert page.evaluate('_BR_RESULT.branch') == 'single'
         switch('steel-beam', 'sb_secType', 'custom', ['sb_h', 'sb_tf', 'sb_steel'], ['sb_hSection', 'sb_iSection'])
         switch('steel-column', 'scc_secType', 'I', ['scc_iSection', 'scc_Lx'], ['scc_hSection', 'scc_h'])
         switch('aac-wall', 'aw_seis', 'y', ['aw_amax', 'aw_psiW_seis'], [])

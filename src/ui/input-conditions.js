@@ -158,14 +158,23 @@
     root.addEventListener('focusout', function (event) {
         if (event.target.matches('input,select')) markMissing(event.target);
     });
-    root.addEventListener('click', function(event) {
-        var button = event.target.closest('button[id$="_calc"]');
-        if (!button) return;
-        var scope = button.closest('form') || root;
-        var first = scope.querySelector(':required:invalid');
-        if (!first || !first.validity.valueMissing) return;
+    function guardIncomplete(event) {
+        var scope = event.target.closest('form') || root;
+        var first = Array.from(scope.querySelectorAll(':required:invalid')).find(function(input) {
+            return input.validity.valueMissing && input.getClientRects().length;
+        });
+        if (!first) return;
+        // 使用 type=button 的旧模块不会自动触发浏览器表单校验。
+        event.preventDefault();
+        event.stopPropagation();
         markMissing(first);
         first.reportValidity();
+    }
+    root.addEventListener('click', function(event) {
+        if (event.target.closest('button[id$="_calc"]')) guardIncomplete(event);
+    }, true);
+    root.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter' && event.target.matches('input[type="number"]')) guardIncomplete(event);
     }, true);
     window.refreshInputConditions = refresh;
     root.addEventListener('change', refresh);
