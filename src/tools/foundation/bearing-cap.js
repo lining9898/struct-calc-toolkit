@@ -17,7 +17,7 @@
                     { v: 'strip', t: '墙下条形基础（每延米）' }
                 ], 'rect')) +
                 numField('bc_b', '基础底面宽度 b', 'm', 2.4, '矩形基础短边 / 条形基础宽度') +
-                numField('bc_l', '基础底面长度 l', 'm', 3.6, '矩形基础长边；条形基础不填（填 1）') +
+                numField('bc_l', '基础底面长度 l', 'm', 3.6, '矩形基础长边，按沿长边偏心计算') +
                 numField('bc_d', '基础埋置深度 d', 'm', 1.8) +
                 numField('bc_fak', '地基承载力特征值 f<sub>ak</sub>', 'kPa', 180) +
                 numField('bc_etaB', '宽度修正系数 η<sub>b</sub>', '', 0.3, '按土类查表 5.2.4，如粉土 0.3、粘性土 0.0 ~ 0.3') +
@@ -44,7 +44,8 @@
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var typeV = document.getElementById('bc_type').value;
                 var b = parseFloat(document.getElementById('bc_b').value);
-                var l = parseFloat(document.getElementById('bc_l').value);
+                var strip = typeV === 'strip';
+                var l = strip ? 1 : parseFloat(document.getElementById('bc_l').value);
                 var d = parseFloat(document.getElementById('bc_d').value);
                 var fak = parseFloat(document.getElementById('bc_fak').value);
                 var etaB = parseFloat(document.getElementById('bc_etaB').value);
@@ -65,10 +66,13 @@
                 var gammaG = 20; // kN/m³ 基础及填土平均重度（简化）
                 var Gk = Gk_in > 0 ? Gk_in : gammaG * b * l * d;
                 var A = b * l; // m²
-                var W = b * l * l / 6; // 沿 l 方向的抵抗矩 m³ (b为短边,l为长边)
+                var length = strip ? b : l; // 沿偏心方向，条形基础按横向弯曲
+                var breadth = strip ? 1 : b;
+                var W = A * length / 6;
+                st.push('<div class="step">' + (strip ? '条形基础按每延米计算，横向偏心，l = 1 m。' : '矩形基础按长边方向偏心计算。') + '</div>');
                 st.push('<div class="step"><b>① 基础参数与自重</b>　A = b·l = ' + fmt(b,2) + '×' + fmt(l,2) + ' = <b>' + fmt(A, 2) + ' m²</b>；' +
-                    'W = b·l²/6 = ' + fmt(W, 3) + ' m³；' +
-                    'G<sub>k</sub> = γ<sub>G</sub>·A·d = ' + fmt(Gk, 1) + ' kN</div>');
+                    (strip ? 'W = l·b²/6 = ' : 'W = b·l²/6 = ') + fmt(W, 3) + ' m³；' +
+                    (Gk_in > 0 ? '输入 G<sub>k</sub> = ' : 'G<sub>k</sub> = γ<sub>G</sub>·A·d = ') + fmt(Gk, 1) + ' kN</div>');
 
                 // 修正后的地基承载力特征值 fa (5.2.4)
                 // 注意：b < 3m 取 3m, > 6m 取 6m
@@ -87,25 +91,24 @@
                 var M_total = Mk + Vk * d;
                 // 偏心距 e
                 var N_total = Fk + Gk;
-                var e = M_total / N_total;
+                var e = Math.abs(M_total) / N_total;
+                if (!(e < length/2)) return err('合力作用点须在基底内，请复核弯矩和轴力。');
                 // 偏心方向基础边长 l
-                var eLim = l / 6;
+                var eLim = length / 6;
                 var zeroTension = e <= eLim;
                 st.push('<div class="step"><b>③ 基底平均压力 p<sub>k</sub>（5.2.2-1）</b>　p<sub>k</sub> = (F<sub>k</sub>+G<sub>k</sub>)/A = (' + fmt(Fk,0) + '+' + fmt(Gk,1) + ')/' + fmt(A,2) + ' = <b>' + fmt(pk, 1) + ' kPa</b></div>');
                 st.push('<div class="step"><b>④ 偏心距验算</b>　M<sub>总</sub> = M<sub>k</sub>+V<sub>k</sub>·d = ' + fmt(M_total,1) + ' kN·m；' +
                     'N<sub>总</sub> = ' + fmt(N_total,1) + ' kN</div>');
-                st.push('<div class="step">　　e = M/N = ' + fmt(e, 3) + ' m；l/6 = ' + fmt(eLim, 3) + ' m ⇒ ' +
-                    (zeroTension ? 'e ≤ l/6，基底无零应力区' + tag('ok','无零应力') : 'e > l/6，基底存在零应力区' + tag('warn','有零应力区')) + '</div>');
+                st.push('<div class="step">　　e = |M|/N = ' + fmt(e, 3) + ' m；偏心方向边长/6 = ' + fmt(eLim, 3) + ' m ⇒ ' +
+                    (zeroTension ? 'e ≤ 偏心方向边长/6，基底无零应力区' + tag('ok','无零应力') : 'e > 偏心方向边长/6，基底存在零应力区' + tag('warn','有零应力区')) + '</div>');
 
                 // 基底最大压力 pkmax
                 var pkmax, pkmin;
                 if (zeroTension) {
-                    pkmax = pk + M_total / W;
-                    pkmin = pk - M_total / W;
+                    pkmax = pk + Math.abs(M_total) / W;
+                    pkmin = pk - Math.abs(M_total) / W;
                 } else {
-                    // e > l/6，三角形分布，p_kmax = 2(F_k+G_k)/(3*b*(l/2 - e))
-                    var a = l / 2 - e; // 受压区长度一半? 实际 a = 3(l/2 - e) = 3c (c = l/2 - e)
-                    pkmax = 2 * N_total / (3 * b * (l / 2 - e));
+                    pkmax = 2 * N_total / (3 * breadth * (length/2 - e));
                     pkmin = 0;
                 }
                 st.push('<div class="step"><b>⑤ 基底最大 / 最小压力</b>　p<sub>k,max</sub> = <b>' + fmt(pkmax, 1) + ' kPa</b>；p<sub>k,min</sub> = ' + fmt(pkmin, 1) + ' kPa</div>');
@@ -114,14 +117,14 @@
                 var pkOk = pk <= fa;
                 var pkmaxOk = pkmax <= 1.2 * fa;
                 st.push('<div class="step"><b>⑥ 地基承载力验算（5.2.1 / 5.2.2）</b></div>');
-                st.push('<div class="step">　　p<sub>k</sub> = ' + fmt(pk,1) + ' kPa ≤ f<sub>a</sub> = ' + fmt(fa,1) + ' kPa ⇒ ' + (pkOk ? '满足' + tag('ok','pk≤fa') : '不满足' + tag('err','pk>fa')) + '</div>');
-                st.push('<div class="step">　　p<sub>k,max</sub> = ' + fmt(pkmax,1) + ' kPa ≤ 1.2f<sub>a</sub> = ' + fmt(1.2*fa,1) + ' kPa ⇒ ' + (pkmaxOk ? '满足' + tag('ok','pkmax≤1.2fa') : '不满足' + tag('err','pkmax>1.2fa')) + '</div>');
+                st.push('<div class="step">　　p<sub>k</sub> = ' + fmt(pk,1) + ' kPa ' + (pkOk ? '≤' : '&gt;') + ' f<sub>a</sub> = ' + fmt(fa,1) + ' kPa ⇒ ' + (pkOk ? '满足' + tag('ok','pk≤fa') : '不满足' + tag('err','pk>fa')) + '</div>');
+                st.push('<div class="step">　　p<sub>k,max</sub> = ' + fmt(pkmax,1) + ' kPa ' + (pkmaxOk ? '≤' : '&gt;') + ' 1.2f<sub>a</sub> = ' + fmt(1.2*fa,1) + ' kPa ⇒ ' + (pkmaxOk ? '满足' + tag('ok','pkmax≤1.2fa') : '不满足' + tag('err','pkmax>1.2fa')) + '</div>');
 
                 var allOk = pkOk && pkmaxOk;
                 var html = resultRow('基底面积 A', fmt(A, 2) + ' m²');
                 html += resultRow('修正后承载力特征值 f<sub>a</sub>', '<span class="highlight">' + fmt(fa, 1) + ' kPa</span>');
                 html += resultRow('基底平均压力 p<sub>k</sub>', fmt(pk, 1) + ' kPa ' + (pkOk ? tag('ok','≤ fa') : tag('err','> fa')));
-                html += resultRow('偏心距 e', fmt(e*1000, 0) + ' mm / 限值 l/6 = ' + fmt(eLim*1000, 0) + ' mm ' + (zeroTension ? tag('ok','无零应力') : tag('warn','零应力区')));
+                html += resultRow('偏心距 e', fmt(e*1000, 0) + ' mm / 限值 偏心方向边长/6 = ' + fmt(eLim*1000, 0) + ' mm ' + (zeroTension ? tag('ok','无零应力') : tag('warn','零应力区')));
                 html += resultRow('基底最大压力 p<sub>k,max</sub>', fmt(pkmax, 1) + ' kPa ' + (pkmaxOk ? tag('ok','≤ 1.2fa') : tag('err','> 1.2fa')));
                 html += resultRow('判定', badge(allOk ? 'badge-ok' : 'badge-err', allOk ? '地基承载力满足要求' : '地基承载力不满足'));
                 out.innerHTML = html;
