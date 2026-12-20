@@ -42,6 +42,7 @@
             function calc() {
                 var out = document.getElementById('ss_result');
                 var proc = document.getElementById('ss_proc');
+                if (!checkCalculationFields(['ss_H'], out, proc)) return;
                 var intensity = document.getElementById('ss_intensity').value;
                 var type = document.getElementById('ss_type').value;
                 var H = parseFloat(document.getElementById('ss_H').value);

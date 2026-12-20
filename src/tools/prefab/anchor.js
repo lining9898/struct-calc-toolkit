@@ -69,7 +69,7 @@
                 var rho = parseFloat(document.getElementById('an_rho').value);
                 var gface = parseFloat(document.getElementById('an_gface').value);
                 var gamma0 = parseFloat(document.getElementById('an_gamma0').value);
-                var amax = parseFloat(document.getElementById('an_amax').value);
+                var amax = !seisOn ? 0 : parseFloat(document.getElementById('an_amax').value);
                 var bp = parseFloat(document.getElementById('an_bp').value);
                 var hp = parseFloat(document.getElementById('an_hp').value);
                 var sp = parseFloat(document.getElementById('an_s').value);

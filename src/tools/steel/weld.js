@@ -16,30 +16,30 @@
                 selField('wd_steel', '母材钢材', opts(steelOpts(), 'Q355')) +
                 selField('wd_electrode', '焊条/焊丝', opts([
                     { v: 'E43', t: 'E43 型焊条（Q235 匹配）' },
-                    { v: 'E50', t: 'E50 型焊条/焊丝（Q355 匹配）' },
-                    { v: 'E55', t: 'E55 型焊条（Q390/Q420 匹配）' }
+                    { v: 'E50', t: 'E50 型焊条/焊丝（Q355/Q390 表列）' },
+                    { v: 'E55', t: 'E55 型焊条（Q420 表列）' }
                 ], 'E50')) +
-                numField('wd_hf', '焊脚尺寸 h<sub>f</sub>', 'mm', 8, '角焊缝焊脚尺寸') +
+                numField('wd_hf', '焊脚尺寸 h<sub>f</sub>', 'mm', 8, '角焊缝输入焊脚尺寸，对接焊缝输入板厚') +
                 numField('wd_lw', '焊缝计算长度 l<sub>w</sub>', 'mm', 200, '实际长度减去引弧、灭弧各 5 mm') +
                 selField('wd_dir', '受力方向（角焊缝）', opts([
                     { v: 'longitudinal', t: '侧面角焊缝（力平行于焊缝长度）' },
                     { v: 'frontal', t: '正面角焊缝（力垂直于焊缝长度）' },
                     { v: 'oblique', t: '斜向角焊缝（力与焊缝夹角 θ）' },
-                    { v: 'combo', t: '三面围焊 / 组合（轴力 + 弯矩 + 剪力）' }
+                    { v: 'combo', t: '平行焊缝组合受力（轴力 + 弯矩 + 剪力）' }
                 ], 'combo')) +
                 numField('wd_theta', '力与焊缝夹角 θ', '°', 45, '斜向角焊缝时使用') +
                 '</div><div class="panel-title" style="margin-top:14px;">荷载设计值</div><div class="grid2">' +
                 numField('wd_N', '轴力 N', 'kN', 150) +
                 numField('wd_V', '剪力 V', 'kN', 80) +
                 numField('wd_M', '弯矩 M', 'kN·m', 20) +
-                numField('wd_T', '扭矩 T', 'kN·m', 0, '扭矩产生的焊缝应力，0 表示无') +
+                numField('wd_T', '扭矩 T', 'kN·m', 0, '本模型仅支持 T = 0') +
                 selField('wd_n', '焊缝数量/布置', opts([
                     { v: '1', t: '单条焊缝' },
                     { v: '2', t: '两条对称（双侧面）' },
                     { v: '4', t: '四条围焊（矩形）' }
                 ], '2')) +
                 numField('wd_e', '焊缝偏心距 e', 'mm', 0, '力的作用点到焊缝形心距离，用于产生附加弯矩') +
-                '</div><div class="hint">说明：角焊缝按 σ_f / β_f + τ_f ≤ f<sub>f</sub><sup>w</sup> 验算；β<sub>f</sub> 为正面焊缝强度增大系数（1.22 静载/1.0 动载）。对接焊缝按拉 / 压 / 剪应力分别验算，并验算折算应力。</div>' +
+                '</div><div class="hint">说明：角焊缝按 √[(σ_f / β_f)² + τ_f²] ≤ f<sub>f</sub><sup>w</sup> 验算；β<sub>f</sub> 为正面焊缝强度增大系数（1.22 静载/1.0 动载）。对接焊缝按拉 / 压 / 剪应力分别验算，并验算折算应力。</div>' +
                 '<div class="btn-group">' +
                 '<button type="button" class="btn btn-primary" id="wd_calc">开始计算</button>' +
                 '<button type="button" class="btn btn-secondary" id="wd_reset">重置</button>' +
@@ -50,6 +50,7 @@
         bind: function () {
             function calc() {
                 var out = document.getElementById('wd_result'), proc = document.getElementById('wd_proc');
+                window._WD_RESULT = null;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var wType = document.getElementById('wd_type').value;
                 var steel = document.getElementById('wd_steel').value;
@@ -66,15 +67,16 @@
                 var e = parseFloat(document.getElementById('wd_e').value);
                 if (!(hf > 0 && lw > 0)) return err('焊脚尺寸和焊缝长度必须为正数。');
 
-                // 焊缝强度
-                var weldKey;
-                if (steel === 'Q235') weldKey = 'Q235_E43';
-                else if (steel === 'Q355') weldKey = 'Q355_E50';
-                else if (steel === 'Q390') weldKey = 'Q390_E50';
-                else weldKey = 'Q420_E55';
+                if (![hf,lw,N,V,M,T,e].every(Number.isFinite)) return err('请完整填写尺寸与荷载，无荷载请填 0。');
+                if (T !== 0) return err('本模型未计入扭矩，不能验算非零扭矩工况。');
+                if (wType === 'fillet' && nW === 4) return err('矩形围焊需按实际焊缝群几何另行验算。');
+                if (wType === 'fillet' && dirV === 'oblique' && !(thetaDeg >= 0 && thetaDeg <= 90))
+                    return err('斜向夹角应在 0° 至 90° 之间。');
+                if (wType === 'butt' && (nW !== 1 || e !== 0))
+                    return err('对接模型仅支持单条焊缝，偏心效应请计入 M 并将 e 设为 0。');
+                var weldKey = steel + '_' + elec;
                 var fw = WELD_F[weldKey];
-                var f = STEEL[steel].f;
-                var fv = STEEL[steel].fv;
+                if (!fw) return err('材料表未收录该母材与焊材组合，请复核。');
                 var st = [];
 
                 if (wType === 'fillet') {
@@ -101,7 +103,7 @@
                     // 简化：N 平行于焊缝（剪应力），V 垂直于焊缝（正应力 σ_f），M 绕焊缝平面垂直轴产生σ_f
                     var sigma_V = V * 1000 / Aw; // 垂直于焊缝长度的应力（正应力）
                     var sigma_M = (M * 1e6 + N * 1000 * e) / Ww; // 弯矩 + 偏心轴力产生的最大正应力
-                    var sigma_f = sigma_V + sigma_M; // 垂直焊缝方向的总正应力
+                    var sigma_f = Math.abs(sigma_V) + Math.abs(sigma_M); // 垂直焊缝方向的总正应力
                     var tau_f = tau_N; // 沿焊缝方向的剪应力
                     // 合应力验算：√((σ_f/β_f)² + τ_f²) ≤ f_f^w
                     var combStress = Math.sqrt(Math.pow(sigma_f / betaF, 2) + tau_f * tau_f);
@@ -115,14 +117,14 @@
                     st.push('<div class="step">　　轴力剪应力 τ<sub>f,N</sub> = N / A<sub>w</sub> = ' + fmt(tau_N,2) + ' MPa</div>');
                     st.push('<div class="step">　　剪力正应力 σ<sub>f,V</sub> = V / A<sub>w</sub> = ' + fmt(sigma_V,2) + ' MPa</div>');
                     st.push('<div class="step">　　弯矩+偏心正应力 σ<sub>f,M</sub> = (M + N·e) / W<sub>w</sub> = ' + fmt(sigma_M,2) + ' MPa</div>');
-                    st.push('<div class="step">　　垂直焊缝方向 σ<sub>f</sub> = ' + fmt(sigma_f,2) + ' MPa；沿焊缝方向 τ<sub>f</sub> = ' + fmt(tau_f,2) + ' MPa</div>');
+                    st.push('<div class="step">　　两端控制值 |σV| + |σM|，垂直焊缝方向 σ<sub>f</sub> = ' + fmt(sigma_f,2) + ' MPa；沿焊缝方向 τ<sub>f</sub> = ' + fmt(tau_f,2) + ' MPa</div>');
 
                     st.push('<div class="step"><b>③ 组合强度验算（11.2.1）</b>　√[(σ<sub>f</sub>/β<sub>f</sub>)² + τ<sub>f</sub>²] ≤ f<sub>f</sub><sup>w</sup></div>');
-                    st.push('<div class="step">　　= √[(' + fmt(sigma_f,2) + '/' + fmt(betaF,3) + ')² + ' + fmt(tau_f,2) + '²] = <b>' + fmt(combStress,2) + ' MPa</b> ≤ ' + fw.ff + ' MPa ⇒ ' +
+                    st.push('<div class="step">　　= √[(' + fmt(sigma_f,2) + '/' + fmt(betaF,3) + ')² + ' + fmt(tau_f,2) + '²] = <b>' + fmt(combStress,2) + ' MPa</b> ' + (ok ? '≤' : '&gt;') + ' ' + fw.ff + ' MPa ⇒ ' +
                         (ok ? '满足' + tag('ok','焊缝满足') : '不满足' + tag('err','焊缝不足')) + '</div>');
 
                     // 构造验算
-                    var hf_min = Math.sqrt(Math.max(0, 0)) ? 0 : 6; // 简化构造要求：hf ≥ 1.5√t (t 为较厚件厚度，此处假设)
+                    st.push('<div class="step">未校核焊脚尺寸构造限值，需按连接板厚另行复核。</div>'); // 简化构造要求：hf ≥ 1.5√t (t 为较厚件厚度，此处假设)
                     // 按规范：hf_min = 1.5√t_max, hf_max = 1.2 t_min (t_min 为较薄板厚). 因无板厚输入，跳过
                     var html = resultRow('焊缝类型 / 焊条', '角焊缝 / ' + elec);
                     html += resultRow('有效厚度 h<sub>e</sub>', fmt(he,2) + ' mm（0.7 h<sub>f</sub>）');
@@ -143,8 +145,8 @@
                     // 应力：σ = N/(tw*lw) + M*6/(tw*lw²), 剪应力 τ = V*1.5/(tw*lw) (矩形截面)
                     var sigma_N = N * 1000 / (tw * lw);
                     var sigma_M = M * 1e6 * 6 / (tw * lw * lw);
-                    var sigma_max = sigma_N + sigma_M;
-                    var tau_max = 1.5 * V * 1000 / (tw * lw);
+                    var sigma_max = Math.abs(sigma_N) + Math.abs(sigma_M);
+                    var tau_max = 1.5 * Math.abs(V) * 1000 / (tw * lw);
                     // 折算应力：√(σ² + 3τ²) ≤ 1.1 f_t^w (1.1 为折算应力增大系数)
                     // 在弯矩和剪力最大处，σ 和 τ 同时最大？不对，弯矩最大处剪应力为0。折算应力出现在腹板翼缘交接处
                     // 简化：取边缘折算应力（τ ≈ 0），与中部折算应力比较
@@ -160,12 +162,12 @@
                     st.push('<div class="step"><b>① 对接焊缝参数</b>　焊缝计算长度 l<sub>w</sub> = ' + lw + ' mm；焊件厚度 t = ' + tw + ' mm（借 h<sub>f</sub> 字段）</div>');
                     st.push('<div class="step">　　对接焊缝强度：f<sub>t</sub><sup>w</sup> = ' + ft_w + ' MPa；f<sub>v</sub><sup>w</sup> = ' + fv_w + ' MPa（' + weldKey + '）</div>');
 
-                    st.push('<div class="step"><b>② 正应力（拉/压）</b>　σ = N/(t·l<sub>w</sub>) + 6M/(t·l<sub>w</sub>²) = ' + fmt(sigma_N,2) + ' + ' + fmt(sigma_M,2) + ' = <b>' + fmt(sigma_max,2) + ' MPa</b></div>');
-                    st.push('<div class="step">　　σ<sub>max</sub> = ' + fmt(sigma_max,2) + ' MPa ≤ f<sub>t</sub><sup>w</sup> = ' + ft_w + ' MPa ⇒ ' + (tensOk ? '满足' + tag('ok','抗拉满足') : '不满足' + tag('err','抗拉不足')) + '</div>');
+                    st.push('<div class="step"><b>② 正应力（拉/压）</b>　σ = |N|/(t·l<sub>w</sub>) + 6|M|/(t·l<sub>w</sub>²) = ' + fmt(sigma_N,2) + ' + ' + fmt(sigma_M,2) + ' = <b>' + fmt(sigma_max,2) + ' MPa</b></div>');
+                    st.push('<div class="step">　　σ<sub>max</sub> = ' + fmt(sigma_max,2) + ' MPa ' + (tensOk ? '≤' : '&gt;') + ' f<sub>t</sub><sup>w</sup> = ' + ft_w + ' MPa ⇒ ' + (tensOk ? '满足' + tag('ok','抗拉满足') : '不满足' + tag('err','抗拉不足')) + '</div>');
 
-                    st.push('<div class="step"><b>③ 剪应力</b>　τ = 1.5V/(t·l<sub>w</sub>) = <b>' + fmt(tau_max,2) + ' MPa</b> ≤ f<sub>v</sub><sup>w</sup> = ' + fv_w + ' MPa ⇒ ' + (shearOk ? '满足' + tag('ok','抗剪满足') : '不满足' + tag('err','抗剪不足')) + '</div>');
+                    st.push('<div class="step"><b>③ 剪应力</b>　τ = 1.5|V|/(t·l<sub>w</sub>) = <b>' + fmt(tau_max,2) + ' MPa</b> ' + (shearOk ? '≤' : '&gt;') + ' f<sub>v</sub><sup>w</sup> = ' + fv_w + ' MPa ⇒ ' + (shearOk ? '满足' + tag('ok','抗剪满足') : '不满足' + tag('err','抗剪不足')) + '</div>');
 
-                    st.push('<div class="step"><b>④ 折算应力（7.1.2-2）</b>　σ<sub>zs</sub> = √(σ² + 3τ²) = <b>' + fmt(redStress,2) + ' MPa</b> ≤ 1.1 f<sub>t</sub><sup>w</sup> = ' + fmt(1.1*ft_w,1) + ' MPa ⇒ ' + (redOk ? '满足' + tag('ok','折算满足') : '不满足' + tag('err','折算不足')) + '</div>');
+                    st.push('<div class="step"><b>④ 折算应力（7.1.2-2）</b>　σ<sub>zs</sub> = √(σ² + 3τ²) = <b>' + fmt(redStress,2) + ' MPa</b> ' + (redOk ? '≤' : '&gt;') + ' 1.1 f<sub>t</sub><sup>w</sup> = ' + fmt(1.1*ft_w,1) + ' MPa ⇒ ' + (redOk ? '满足' + tag('ok','折算满足') : '不满足' + tag('err','折算不足')) + '</div>');
 
                     var html = resultRow('焊缝类型 / 焊条', '对接焊缝 / ' + elec);
                     html += resultRow('焊缝尺寸 t×l<sub>w</sub>', tw + ' × ' + lw + ' mm');

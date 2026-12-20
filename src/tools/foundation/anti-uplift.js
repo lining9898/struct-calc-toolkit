@@ -93,6 +93,7 @@
             function calc() {
                 var out = document.getElementById('au_result');
                 var proc = document.getElementById('au_proc');
+                if (!checkCalculationFields(['au_hw', 'au_A', 'au_gamma_w'], out, proc)) return;
                 var typeV = document.getElementById('au_type').value;
                 var grade = document.getElementById('au_grade').value;
                 var stage = document.getElementById('au_stage').value;

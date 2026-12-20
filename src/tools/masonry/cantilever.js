@@ -50,6 +50,8 @@
 
             function calc() {
                 var out = document.getElementById('cl_result'), proc = document.getElementById('cl_proc');
+                window._CL_RESULT = null;
+                if (!checkCalculationFields(['cl_floor', 'cl_brick'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var l = parseFloat(document.getElementById('cl_l').value) / 1000; // m
                 var l1 = parseFloat(document.getElementById('cl_l1').value) / 1000; // m

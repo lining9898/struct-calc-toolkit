@@ -39,6 +39,8 @@
             function calc() {
                 var out = document.getElementById('at_result');
                 var proc = document.getElementById('at_proc');
+                window._AT_RESULT = null;
+                if (!checkCalculationFields(['at_ds', 'at_nleg', 'at_nset'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
 
                 var F = parseFloat(document.getElementById('at_F').value);

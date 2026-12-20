@@ -38,6 +38,8 @@
         bind: function () {
             function calc() {
                 var out = document.getElementById('ph_result'), proc = document.getElementById('ph_proc');
+                window._PH_RESULT = null;
+                if (!checkCalculationFields(['ph_xAllow'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var d = parseFloat(document.getElementById('ph_d').value); // mm
                 var L = parseFloat(document.getElementById('ph_L').value); // m

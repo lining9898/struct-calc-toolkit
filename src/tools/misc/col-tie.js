@@ -49,6 +49,8 @@
         bind: function () {
             function calc() {
                 var out = document.getElementById('ct_result'), proc = document.getElementById('ct_proc');
+                window._CT_RESULT = null;
+                if (!checkCalculationFields(['ct_n', 'ct_d', 'ct_s'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var b = parseFloat(document.getElementById('ct_b').value);
                 var h = parseFloat(document.getElementById('ct_h').value);

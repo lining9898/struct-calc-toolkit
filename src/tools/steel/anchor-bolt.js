@@ -16,7 +16,7 @@
                 numField('ab_dia', '锚栓直径 d', 'mm', 24, '锚栓公称直径，如 M24') +
                 numField('ab_n', '锚栓数量 n（受拉侧）', '个', 4, '受拉一侧的锚栓总数；若两侧对称布置，填一侧数量') +
                 numField('ab_a', '锚栓到基础边缘距离 a', 'mm', 80, '锚栓中心到底板受拉边缘距离') +
-                numField('ab_z', '锚栓间距（沿L方向）', 'mm', 150, '同一侧多个锚栓的间距') +
+                numField('ab_z', '锚栓间距（沿L方向）', 'mm', 75, '同一侧多个锚栓的间距') +
                 selField('ab_anchorSteel', '锚栓钢材', opts([
                     { v: 'Q235', t: 'Q235（f_y = 235, f_t = 140 MPa 锚栓）' },
                     { v: 'Q355', t: 'Q355 / Q345（f_y = 355, f_t = 180 MPa）' },
@@ -39,13 +39,15 @@
         bind: function () {
             function calc() {
                 var out = document.getElementById('ab_result'), proc = document.getElementById('ab_proc');
+                window._AB_RESULT = null;
+                if (!checkCalculationFields(['ab_V', 'ab_fmu'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var B = parseFloat(document.getElementById('ab_Bx').value); // mm, 弯矩方向长度
                 var L = parseFloat(document.getElementById('ab_By').value); // mm, 垂直弯矩方向宽度
                 var hc = parseFloat(document.getElementById('ab_d').value);
                 var bc = parseFloat(document.getElementById('ab_bc').value);
                 var dia = parseFloat(document.getElementById('ab_dia').value); // mm
-                var n = parseInt(document.getElementById('ab_n').value);
+                var n = document.getElementById('ab_n').valueAsNumber;
                 var aEdge = parseFloat(document.getElementById('ab_a').value); // mm, 锚栓到受拉边缘距离
                 var z = parseFloat(document.getElementById('ab_z').value);
                 var ancSteel = document.getElementById('ab_anchorSteel').value;
@@ -56,7 +58,12 @@
                 var fmu = parseFloat(document.getElementById('ab_fmu').value);
                 if (!(B > 0 && L > 0)) return err('底板尺寸必须为正数。');
                 if (!(dia > 0 && n > 0)) return err('锚栓直径和数量必须为正数。');
-                if (!(N >= 0 && M >= 0)) return err('轴力和弯矩不能为负。');
+                if (!(N > 0 && M >= 0 && fmu >= 0)) return err('偏心受压模型要求压力为正，弯矩幅值与摩擦系数非负。');
+                if (!Number.isSafeInteger(n) || !(hc > 0 && hc <= B && bc > 0 && bc <= L))
+                    return err('锚栓根数须为正整数，柱截面须在底板范围内。');
+                if (!(aEdge >= dia/2 && aEdge < B/2 && z >= 0) ||
+                    (n > 1 && z < dia) || (n-1)*z + dia > L)
+                    return err('单排锚栓重叠或超出底板，请复核边距和间距。');
                 var con = CONCRETE[conV];
                 var fc = con.fc, ft = con.ft; // MPa
                 var st = [];
@@ -81,10 +88,7 @@
                 // 底板尺寸：B (沿弯矩方向长度), L (宽度)
                 // 轴力 N (压为正), 弯矩 M
                 // 偏心距 e0 = M / N (mm)
-                var e0 = M * 1e6 / (N * 1000); // mm = kN·m*1e6 / (kN*1000) = mm?  M(kN·m)*10^6 = N·mm; N(kN)*1000 = N; e0 = N·mm/N = mm. 对！
-                e0 = M * 1000 / N; // m? 不: M kN·m = M*10^6 N·mm, N kN = N*1000 N; e0 = M*10^6 / (N*1000) = M*1000 / N mm
-                // 验证: 180 kN·m / 600 kN = 0.3 m = 300 mm. M*1000/N = 180*1000/600 = 300 mm. ✓
-                e0 = M * 1000 / N; // mm
+                var e0 = M * 1000 / N; // kN·m / kN → mm
                 st.push('<div class="step"><b>② 偏心距</b>　e<sub>0</sub> = M / N = ' + fmt(e0, 0) + ' mm = ' + fmt(e0/1000,3) + ' m；底板长 B = ' + B + ' mm；B/6 = ' + fmt(B/6,1) + ' mm</div>');
 
                 // 判别：e0 <= B/6 全截面受压；否则部分受拉（由锚栓承担拉力）
@@ -155,7 +159,7 @@
                 var Ntb_bolt = fta * As_total / 1000; // kN
                 var tenOk = T_bolt <= Ntb_bolt;
                 st.push('<div class="step"><b>④ 锚栓抗拉承载力验算</b>　N<sub>t</sub><sup>a</sup> = f<sub>t</sub><sup>a</sup>·A<sub>s,total</sub> = ' + fta + '×' + fmt(As_total,0) + ' = <b>' + fmt(Ntb_bolt, 1) + ' kN</b></div>');
-                st.push('<div class="step">　　T = ' + fmt(T_bolt,1) + ' kN ≤ N<sub>t</sub><sup>a</sup> = ' + fmt(Ntb_bolt,1) + ' kN ⇒ ' +
+                st.push('<div class="step">　　T = ' + fmt(T_bolt,1) + ' kN ' + (tenOk ? '≤' : '&gt;') + ' N<sub>t</sub><sup>a</sup> = ' + fmt(Ntb_bolt,1) + ' kN ⇒ ' +
                     (tenOk ? '满足' + tag('ok','锚栓抗拉满足') : '不满足' + tag('err','锚栓不足')) + '</div>');
 
                 // 锚固长度建议
@@ -179,13 +183,13 @@
                 var localOk = sigma_cmax <= fl;
                 st.push('<div class="step"><b>⑥ 底板下混凝土局部受压（简化）</b>　A<sub>l</sub> = ' + fmt(Al,0) + ' mm²；A<sub>b</sub> = ' + fmt(Ab,0) + ' mm²；β<sub>l</sub> = √(A<sub>b</sub>/A<sub>l</sub>) = ' + fmt(beta_l,2) + '</div>');
                 st.push('<div class="step">　　局部抗压强度 0.85β<sub>l</sub>f<sub>c</sub> = 0.85×' + fmt(beta_l,2) + '×' + fc + ' = ' + fmt(fl,2) + ' MPa</div>');
-                st.push('<div class="step">　　σ<sub>cmax</sub> = ' + fmt(sigma_cmax,2) + ' MPa ≤ ' + fmt(fl,2) + ' MPa ⇒ ' +
+                st.push('<div class="step">　　σ<sub>cmax</sub> = ' + fmt(sigma_cmax,2) + ' MPa ' + (localOk ? '≤' : '&gt;') + ' ' + fmt(fl,2) + ' MPa ⇒ ' +
                     (localOk ? '满足' + tag('ok','局压满足') : '不满足' + tag('err','局压不足')) + '</div>');
 
                 // 抗剪（摩擦力）
                 var Ff = N * fmu; // kN
-                var shearOk = V <= Ff;
-                st.push('<div class="step"><b>⑦ 柱脚抗剪（底板摩擦）</b>　F<sub>f</sub> = μ·N = ' + fmu + '×' + N + ' = ' + fmt(Ff, 0) + ' kN；V = ' + V + ' kN ⇒ ' +
+                var shearOk = Math.abs(V) <= Ff;
+                st.push('<div class="step"><b>⑦ 柱脚抗剪（底板摩擦）</b>　F<sub>f</sub> = μ·N = ' + fmu + '×' + N + ' = ' + fmt(Ff, 0) + ' kN；|V| = ' + Math.abs(V) + ' kN ⇒ ' +
                     (shearOk ? '满足' + tag('ok','摩擦抗剪') : '不满足，需设抗剪键' + tag('err','需抗剪键')) + '</div>');
 
                 var allOk = tenOk && localOk && shearOk;
@@ -195,7 +199,7 @@
                 html += resultRow('单根锚栓拉力', fmt(T_bolt/n, 1) + ' kN / 根（共 ' + n + ' 根）');
                 html += resultRow('基础最大压应力', fmt(sigma_cmax,2) + ' MPa（局部承压 ' + fmt(fl,2) + ' MPa）' + (localOk ? tag('ok','满足') : tag('err','不足')));
                 html += resultRow('建议锚固长度 l<sub>a</sub>', fmt(la, 0) + ' mm（≈ ' + fmt(la/dia,1) + 'd）');
-                html += resultRow('抗剪（摩擦）', V + ' / ' + fmt(Ff,0) + ' kN ' + (shearOk ? tag('ok','满足') : tag('err','需抗剪键')));
+                html += resultRow('抗剪（摩擦）', Math.abs(V) + ' / ' + fmt(Ff,0) + ' kN ' + (shearOk ? tag('ok','满足') : tag('err','需抗剪键')));
                 html += resultRow('综合判定', badge(allOk ? 'badge-ok' : 'badge-err', allOk ? '柱脚锚栓各项验算均满足' : '柱脚验算存在不满足项'));
                 out.innerHTML = html;
                 proc.innerHTML = st.join('');
@@ -204,7 +208,7 @@
             }
             function reset() {
                 ['ab_Bx','ab_By','ab_d','ab_bc','ab_dia','ab_n','ab_a','ab_z','ab_N','ab_M','ab_V','ab_fmu'].forEach(function (id) {
-                    var defs = { ab_Bx:500, ab_By:300, ab_d:300, ab_bc:200, ab_dia:24, ab_n:4, ab_a:80, ab_z:150, ab_N:600, ab_M:180, ab_V:50, ab_fmu:0.4 };
+                    var defs = { ab_Bx:500, ab_By:300, ab_d:300, ab_bc:200, ab_dia:24, ab_n:4, ab_a:80, ab_z:75, ab_N:600, ab_M:180, ab_V:50, ab_fmu:0.4 };
                     document.getElementById(id).value = defs[id];
                 });
                 document.getElementById('ab_anchorSteel').value = 'Q355';

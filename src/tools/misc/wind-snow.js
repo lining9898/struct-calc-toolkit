@@ -79,6 +79,8 @@
             }
             function calc() {
                 var out = document.getElementById('ws_result'), proc = document.getElementById('ws_proc');
+                window._WS_RESULT = null;
+                if (!checkCalculationFields(['ws_mus', 'ws_beta', 'ws_s0'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var w0 = parseFloat(document.getElementById('ws_w0').value);
                 var rough = document.getElementById('ws_rough').value;

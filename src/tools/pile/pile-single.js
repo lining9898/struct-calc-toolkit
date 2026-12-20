@@ -44,7 +44,7 @@
                 var html = '';
                 for (var i = 0; i < layers.length; i++) {
                     html += '<div style="display:grid;grid-template-columns: 2fr 1fr 1fr;gap:10px;margin-bottom:10px;align-items:end;">' +
-                        '<div class="field"><label>第 ' + (i+1) + ' 层名称</label><input type="text" value="' + layers[i].name + '" data-layer="' + i + '" data-key="name"></div>' +
+                        '<div class="field"><label>第 ' + (i+1) + ' 层名称</label><input type="text" value="' + escapeLayerName(layers[i].name) + '" data-layer="' + i + '" data-key="name"></div>' +
                         '<div class="field"><label>层厚 h<sub>i</sub> (m)</label><input type="number" step="0.1" value="' + layers[i].h + '" data-layer="' + i + '" data-key="h"></div>' +
                         '<div class="field"><label>侧阻 q<sub>sik</sub> (kPa)</label><input type="number" step="1" value="' + layers[i].qs + '" data-layer="' + i + '" data-key="qs"></div>' +
                         '</div>';
@@ -112,7 +112,7 @@
                     // 但又多除了 1000，导致结果小了1000倍。修正：
                     Qs_i = up / 1000 * hiEff * qsi; // kN
                     Qsk += Qs_i;
-                    rows += '<tr><td>' + (i+1) + '</td><td>' + layers[i].name + '</td><td>' + fmt(hiEff,2) + '</td>' +
+                    rows += '<tr><td>' + (i+1) + '</td><td>' + escapeLayerName(layers[i].name) + '</td><td>' + fmt(hiEff,2) + '</td>' +
                         '<td>' + fmt(qsi,0) + '</td><td>' + fmt(Qs_i, 1) + '</td></tr>';
                     if (totalL >= L) break;
                 }

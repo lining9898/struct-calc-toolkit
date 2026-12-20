@@ -42,7 +42,7 @@
                     { v: '1col', t: '单列布置（沿受力方向 1 列）' },
                     { v: '2col', t: '双列布置（2 列）' },
                     { v: 'rect', t: '矩形布置（多列多行）' }
-                ], '2col')) +
+                ], 'rect')) +
                 numField('bl_row', '螺栓排数（垂直力方向）', '排', 2, '列数/排数用于确定最不利螺栓') +
                 numField('bl_t', '较薄板件厚度 t', 'mm', 12, '用于承压验算的板件厚度') +
                 selField('bl_steel', '板件钢材', opts(steelOpts(), 'Q355')) +
@@ -63,15 +63,16 @@
         bind: function () {
             function calc() {
                 var out = document.getElementById('bl_result'), proc = document.getElementById('bl_proc');
+                window._BOLT_RESULT = null;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var typeV = document.getElementById('bl_type').value;
                 var gradeV = document.getElementById('bl_grade').value;
                 var d = parseFloat(document.getElementById('bl_d').value); // mm
                 var nv = parseInt(document.getElementById('bl_nv').value);
-                var n = parseInt(document.getElementById('bl_n').value);
+                var n = document.getElementById('bl_n').valueAsNumber;
                 var p = parseFloat(document.getElementById('bl_p').value);
                 var arrV = document.getElementById('bl_arrange').value;
-                var nrow = parseInt(document.getElementById('bl_row').value);
+                var nrow = document.getElementById('bl_row').valueAsNumber;
                 var t = parseFloat(document.getElementById('bl_t').value);
                 var steel = document.getElementById('bl_steel').value;
                 var mu = parseFloat(document.getElementById('bl_mu').value);
@@ -79,6 +80,17 @@
                 var V = parseFloat(document.getElementById('bl_V').value);
                 var T = parseFloat(document.getElementById('bl_T').value);
                 var M = parseFloat(document.getElementById('bl_M').value);
+                if (![p,N,V,T,M].every(Number.isFinite) || p <= 0 || (typeV !== 'high_fric' && !(t > 0)) || T < 0)
+                    return err('间距与板厚须为正，请完整输入荷载，外拉力须非负。');
+                if (!Number.isSafeInteger(n) || !Number.isSafeInteger(nrow) || nrow <= 0 || n <= 0 || n % nrow)
+                    return err('数量与排数须为正整数，且每排螺栓数量须相同。');
+                if ((arrV === '1col' && n !== nrow) || (arrV === '2col' && n !== 2*nrow))
+                    return err('布置与数量、排数不一致，请核对列数。');
+                if (nrow === 1 && M !== 0) return err('单排无弯矩分配力臂，不能验算非零弯矩。');
+                if (typeV === 'high_fric' && !(mu > 0 && mu <= 1)) return err('抗滑移系数应在 (0, 1] 内。');
+                if (typeV === 'ordinary_C' ? !['4.6','4.8'].includes(gradeV) :
+                    typeV === 'ordinary_AB' ? !['5.6','8.8'].includes(gradeV) : !BOLT_P[gradeV])
+                    return err('当前螺栓类型与性能等级无对应数据。');
                 if (!(d > 0 && n > 0)) return err('螺栓直径和数量必须为正数。');
                 var f = STEEL[steel].f;
                 var st = [];
@@ -109,7 +121,7 @@
                     // 摩擦型：Nvb = 0.9 * nf * μ * P
                     // nf 传力摩擦面数 = nv (单面剪 = 1个摩擦面)
                     var P = BOLT_P[gradeV]['M' + d]; // kN
-                    if (!P) P = 155; // 默认 M20, 10.9级
+                    if (!P) return err('缺少该规格预拉力数据。');
                     Nvb = 0.9 * nv * mu * P; // kN
                     st.push('<div class="step"><b>① 单个螺栓抗剪承载力（摩擦型 11.4.1）</b>　预拉力 P = ' + P + ' kN（M' + d + '，' + gradeV + ' 级）；μ = ' + mu + '；n<sub>f</sub> = ' + nv + '</div>');
                     st.push('<div class="step">　　N<sub>v</sub><sup>b</sup> = 0.9·n<sub>f</sub>·μ·P = 0.9×' + nv + '×' + mu + '×' + P + ' = <b>' + fmt(Nvb, 1) + ' kN</b></div>');
@@ -139,28 +151,22 @@
                 st.push('<div class="step">　　N<sub>t</sub><sup>b</sup> = A<sub>e</sub>·f<sub>t</sub><sup>b</sup> = <b>' + fmt(Ntb, 1) + ' kN</b></div>');
 
                 // 单个螺栓受力（考虑弯矩下最不利螺栓）
-                // 剪力：V_total = N (轴力为剪力) + V (横向) — 合并为剪力 Nv = √(N²+V²)? 简化：设 N 为沿螺栓剪切面的剪力，V 忽略
-                var Nv_one = N / n; // 平均剪力
-                var Nt_avg = T / n; // 平均拉力
-
-                // 弯矩下最不利螺栓拉力（刚性板假定，螺栓绕形心转动）
-                // 各排螺栓到形心距离 yi，最大在 y_max 处
-                // 布置：设 ncol 列 × nrow 排 = n 个
-                var ncol = Math.ceil(n / nrow);
-                var ymax = (nrow - 1) / 2 * p; // mm
-                var sumY2 = 0;
-                for (var i = 0; i < nrow; i++) {
-                    var yi = ((nrow - 1) / 2 - i) * p;
-                    sumY2 += ncol * yi * yi;
-                }
-                var Nt_M = M * 1e6 * ymax / sumY2 / 1000; // kN (M:kN·m -> N·mm, y:mm, I:mm² -> N, 再转 kN)
-                // 验证: M*1e6 (N·mm) * ymax (mm) / sumY2 (mm²) = N / 1000 = kN ✓
+                // 同一剪切面上的正交分量，均匀分配到全部螺栓。
+                var Nv_one = Math.hypot(N, V) / n;
+                var Nt_avg = T / n;
+                var ncol = n / nrow;
+                var ymax = (nrow - 1) / 2 * p;
+                // 等间距各排相对形心的距离平方和，包含每排全部螺栓。
+                var sumY2 = n * (nrow * nrow - 1) * p * p / 12;
+                var Nt_M = M === 0 ? 0 : Math.abs(M) * 1000 * ymax / sumY2;
+                if (![sumY2, Nt_M, Nv_one, Nvb, Ntb].every(Number.isFinite))
+                    return err('参数超出数值范围，请核对单位。');
                 var Nt_max = Nt_avg + Nt_M;
                 if (Nt_max < 0) Nt_max = 0;
                 st.push('<div class="step"><b>③ 最不利螺栓受力（含弯矩）</b>　布置：' + ncol + ' 列 × ' + nrow + ' 排；y<sub>max</sub> = ' + fmt(ymax,0) + ' mm；Σy² = ' + fmt(sumY2,0) + ' mm²</div>');
-                st.push('<div class="step">　　平均剪力 N<sub>v</sub> = N/n = ' + fmt(Nv_one, 1) + ' kN</div>');
+                st.push('<div class="step">　　平均剪力 N<sub>v</sub> = √(N² + V²)/n = ' + fmt(Nv_one, 1) + ' kN</div>');
                 st.push('<div class="step">　　平均拉力 N<sub>t,avg</sub> = T/n = ' + fmt(Nt_avg, 1) + ' kN</div>');
-                st.push('<div class="step">　　弯矩附加拉力 N<sub>t,M</sub> = M·y<sub>max</sub>/Σy² = ' + fmt(Nt_M, 1) + ' kN</div>');
+                st.push('<div class="step">　　弯矩附加拉力 N<sub>t,M</sub> = ' + (M === 0 ? '无弯矩，取 ' : '|M|×1000·y<sub>max</sub>/Σy² = ') + fmt(Nt_M, 1) + ' kN</div>');
                 st.push('<div class="step">　　<b>最不利螺栓：N<sub>v</sub> = ' + fmt(Nv_one, 1) + ' kN，N<sub>t,max</sub> = ' + fmt(Nt_max, 1) + ' kN</b></div>');
 
                 // 验算
@@ -174,12 +180,12 @@
                     shearOk = Nv_one <= Nvb;
                     tensionOk = Nt_max <= Ntb;
                     combOk = combRatio <= 1;
-                    st.push('<div class="step"><b>④ 拉剪联合验算（摩擦型 11.4.2）</b>　N<sub>v</sub>/N<sub>v</sub><sup>b</sup> + N<sub>t</sub>/N<sub>t</sub><sup>b</sup> = ' + fmt(Nv_one,1) + '/' + fmt(Nvb,1) + ' + ' + fmt(Nt_max,1) + '/' + fmt(Ntb,1) + ' = <b>' + fmt(combRatio,3) + '</b> ≤ 1</div>');
+                    st.push('<div class="step"><b>④ 拉剪联合验算（摩擦型 11.4.2）</b>　N<sub>v</sub>/N<sub>v</sub><sup>b</sup> + N<sub>t</sub>/N<sub>t</sub><sup>b</sup> = ' + fmt(Nv_one,1) + '/' + fmt(Nvb,1) + ' + ' + fmt(Nt_max,1) + '/' + fmt(Ntb,1) + ' = <b>' + fmt(combRatio,3) + '</b> ' + (combOk ? '≤' : '&gt;') + ' 1</div>');
                     st.push('<div class="step">　　' + (combOk ? '满足' + tag('ok','拉剪满足') : '不满足' + tag('err','拉剪不足')) + '</div>');
                     allOk = combOk;
                 } else {
                     // 普通螺栓 / 承压型
-                    var NvCtrl = (typeV === 'high_bear') ? Math.min(Nvb, Ncb) : Math.min(Nvb, Ncb);
+                    var NvCtrl = Math.min(Nvb, Ncb);
                     shearOk = Nv_one <= NvCtrl;
                     tensionOk = Nt_max <= Ntb;
                     // 拉剪联合：√((Nv/Nvb)² + (Nt/Ntb)²) ≤ 1 (普通螺栓 11.4.1-1)
@@ -189,7 +195,7 @@
                     var combRatio2 = Math.sqrt((Nv_one / Nvb) * (Nv_one / Nvb) + (Nt_max / Ntb) * (Nt_max / Ntb));
                     combOk = combRatio2 <= 1 && Nv_one <= Ncb;
                     st.push('<div class="step"><b>④ 拉剪联合验算（普通/承压型，11.4.1）</b></div>');
-                    st.push('<div class="step">　　√[(N<sub>v</sub>/N<sub>v</sub><sup>b</sup>)² + (N<sub>t</sub>/N<sub>t</sub><sup>b</sup>)²] = √[(' + fmt(Nv_one,1) + '/' + fmt(Nvb,1) + ')² + (' + fmt(Nt_max,1) + '/' + fmt(Ntb,1) + ')²] = <b>' + fmt(combRatio2,3) + '</b> ≤ 1</div>');
+                    st.push('<div class="step">　　√[(N<sub>v</sub>/N<sub>v</sub><sup>b</sup>)² + (N<sub>t</sub>/N<sub>t</sub><sup>b</sup>)²] = √[(' + fmt(Nv_one,1) + '/' + fmt(Nvb,1) + ')² + (' + fmt(Nt_max,1) + '/' + fmt(Ntb,1) + ')²] = <b>' + fmt(combRatio2,3) + '</b> ' + (combRatio2 <= 1 ? '≤' : '&gt;') + ' 1</div>');
                     st.push('<div class="step">　　' + (combRatio2 <= 1 ? '强度比满足' : '强度比不满足') + '；且承压 N<sub>v</sub>=' + fmt(Nv_one,1) + ' ≤ N<sub>c</sub><sup>b</sup>=' + fmt(Ncb,1) + ' ' + (Nv_one <= Ncb ? '✓' : '✗') + '</div>');
                     st.push('<div class="step">　　' + (combOk ? '满足' + tag('ok','拉剪满足') : '不满足' + tag('err','拉剪不足')) + '</div>');
                     allOk = shearOk && tensionOk && combOk;
@@ -208,17 +214,17 @@
                 out.innerHTML = html;
                 proc.innerHTML = st.join('');
                 var _p = proc ? proc.closest('.proc-wrap') : document.querySelector('#view .proc-wrap'); if (_p) _p.classList.add('open');
-                window._BL_RESULT = { Nvb: Nvb, Ntb: Ntb, Nv_one: Nv_one, Nt_max: Nt_max, allOk: allOk, steps: st.join('') };
+                window._BOLT_RESULT = { Nvb: Nvb, Ntb: Ntb, Nv_one: Nv_one, Nt_max: Nt_max, allOk: allOk, steps: st.join('') };
             }
             function reset() {
                 document.getElementById('bl_type').value = 'high_fric';
                 document.getElementById('bl_grade').value = '10.9';
                 document.getElementById('bl_d').value = '20';
                 document.getElementById('bl_nv').value = '1';
-                document.getElementById('bl_arrange').value = '2col';
+                document.getElementById('bl_arrange').value = 'rect';
                 document.getElementById('bl_steel').value = 'Q355';
                 ['bl_n','bl_p','bl_row','bl_t','bl_mu','bl_N','bl_V','bl_T','bl_M'].forEach(function (id) {
-                    var defs = { bl_n:6, bl_p:80, bl_row:2, bl_t:12, bl_mu:0.45, bl_N:300, bl_V:0, bl_T:100, bl_M:30 };
+                    var defs = { bl_n:6, bl_p:80, bl_row:2, bl_t:12, bl_mu:0.45, bl_N:300, bl_V:200, bl_T:100, bl_M:30 };
                     document.getElementById(id).value = defs[id];
                 });
                 calc();

@@ -44,7 +44,7 @@
                 var html = '';
                 for (var i = 0; i < layers.length; i++) {
                     html += '<div style="display:grid;grid-template-columns: 2fr 1fr 1fr;gap:10px;margin-bottom:10px;align-items:end;">' +
-                        '<div class="field"><label>第 ' + (i+1) + ' 层名称</label><input type="text" value="' + layers[i].name + '" data-layer="' + i + '" data-key="name"></div>' +
+                        '<div class="field"><label>第 ' + (i+1) + ' 层名称</label><input type="text" value="' + escapeLayerName(layers[i].name) + '" data-layer="' + i + '" data-key="name"></div>' +
                         '<div class="field"><label>层厚 h<sub>i</sub> (m)</label><input type="number" step="0.1" value="' + layers[i].h + '" data-layer="' + i + '" data-key="h"></div>' +
                         '<div class="field"><label>压缩模量 E<sub>s</sub> (MPa)</label><input type="number" step="0.1" value="' + layers[i].Es + '" data-layer="' + i + '" data-key="Es"></div>' +
                         '</div>';
@@ -64,8 +64,10 @@
 
             function calc() {
                 var out = document.getElementById('pst_result'), proc = document.getElementById('pst_proc');
+                window._PST_RESULT = null;
+                if (!checkCalculationFields(['pst_psi'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
-                var n = parseInt(document.getElementById('pst_n').value);
+                var n = document.getElementById('pst_n').valueAsNumber;
                 var d = parseFloat(document.getElementById('pst_d').value);
                 var L = parseFloat(document.getElementById('pst_L').value);
                 var sx = parseFloat(document.getElementById('pst_sx').value);
@@ -77,7 +79,7 @@
                 var pc = parseFloat(document.getElementById('pst_pc').value);
                 var psi = parseFloat(document.getElementById('pst_psi').value);
                 var sAllow = parseFloat(document.getElementById('pst_sallow').value);
-                if (!(n > 0)) return err('桩数必须为正数。');
+                if (!Number.isSafeInteger(n) || n <= 0) return err('桩数必须为正整数。');
                 if (!(L > 0)) return err('桩长必须为正数。');
                 if (!(Bx > 0 && By > 0)) return err('承台尺寸必须为正数。');
                 if (!(Fk > 0)) return err('轴力必须为正数。');
@@ -136,7 +138,7 @@
                     var si = p0_eq * hi * alphaAvg / Esi; // mm
                     sTotal += si;
                     zCum = zBot;
-                    rows += '<tr><td>' + (i+1) + '</td><td>' + layers[i].name + '</td><td>' + fmt(hi,2) + '</td>' +
+                    rows += '<tr><td>' + (i+1) + '</td><td>' + escapeLayerName(layers[i].name) + '</td><td>' + fmt(hi,2) + '</td>' +
                         '<td>' + fmt(Esi,1) + '</td><td>' + fmt(alphaAvg,4) + '</td><td>' + fmt(si,2) + '</td></tr>';
                 }
                 st.push('<div class="step"><b>② 桩端下各层沉降（分层总和法简化）</b></div>');

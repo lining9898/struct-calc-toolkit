@@ -39,6 +39,8 @@
         bind: function () {
             function calc() {
                 var out = document.getElementById('rc_result'), proc = document.getElementById('rc_proc');
+                window._RC_RESULT = null;
+                if (!checkCalculationFields(['rc_b2', 'rc_toe', 'rc_hh', 'rc_base', 'rc_fmu'], out, proc)) return;
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; return; }
                 var H = parseFloat(document.getElementById('rc_H').value); // m
                 var b1 = parseFloat(document.getElementById('rc_b1').value) / 1000; // m

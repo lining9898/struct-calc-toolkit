@@ -316,7 +316,7 @@
                 out.innerHTML = html;
                 proc.innerHTML = st.join('');
                 var _p = proc ? proc.closest('.proc-wrap') : document.querySelector('#view .proc-wrap'); if (_p) _p.classList.add('open');
-                window._PC_RESULT = { n: n, Nk_avg: Nk_avg, Nkmax: Nkmax, Mx: Mx_design, My: My_design, AsX: AsX, AsY: AsY, Fl: Fl, punchCap: punchCapacity, cornerCap: cornerCap, Vx: Vx, Vy: Vy, Vu_x: Vu_x, Vu_y: Vu_y, localCap: localCap, allOk: allOk, steps: st.join('') };
+                window._PILE_CAP_RESULT = { n: n, Nk_avg: Nk_avg, Nkmax: Nkmax, Mx: Mx_design, My: My_design, AsX: AsX, AsY: AsY, Fl: Fl, punchCap: punchCapacity, cornerCap: cornerCap, Vx: Vx, Vy: Vy, Vu_x: Vu_x, Vu_y: Vu_y, localCap: localCap, allOk: allOk, steps: st.join('') };
             }
             function reset() {
                 ['pc_sx','pc_sy','pc_dp','pc_h','pc_bx','pc_by','pc_cx','pc_cy','pc_Fk','pc_Mxk','pc_Myk','pc_Gk'].forEach(function (id) {

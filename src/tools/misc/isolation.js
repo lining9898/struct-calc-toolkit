@@ -48,7 +48,7 @@
                 numField('iso_Vw', '风荷载标准值 V<sub>w</sub>', 'kN', 80, '上部结构基底风荷载标准值') +
                 numField('iso_Vmax', '罕遇地震下隔震层最大剪力 V<sub>max</sub>', 'kN', 3000, '罕遇地震作用下隔震层总水平力') +
                 numField('iso_dmax', '罕遇地震下最大位移 Δ<sub>max</sub>', 'mm', 150, '隔震层在罕遇地震下的最大水平位移') +
-                '</div><div class="hint">说明：依据 GB/T 50011-2010（2024年版） §12.2.4~12.2.7 和附录L 计算隔震层等效刚度、等效阻尼比、基本自振周期和水平向减震系数。隔震后结构抗震措施按降一度（不小于6度）考虑。罕遇地震下支座剪应变应满足 γ ≤ [γ]（一般350%~450%），压应力应满足 σ ≤ 30MPa（橡胶支座）。</div>' +
+                '</div><div class="hint">仅作等效单自由度估算，支座类型及特征强度不参与等效刚度计算。反应谱、非隔震周期和支座布置须人工复核。</div>' +
                 '<div class="btn-group">' +
                 '<button type="button" class="btn btn-primary" id="iso_calc">计算隔震参数</button>' +
                 '<button type="button" class="btn btn-secondary" id="iso_reset">重置</button>' +
@@ -60,7 +60,7 @@
             function calc() {
                 var out = document.getElementById('iso_result');
                 var proc = document.getElementById('iso_proc');
-                var W = parseFloat(document.getElementById('iso_W').value) * 1000; // kN → N
+                var W = parseFloat(document.getElementById('iso_W').value); // kN，与 K_eq 的 kN/m 配套
                 var H = parseFloat(document.getElementById('iso_H').value);
                 var n = parseFloat(document.getElementById('iso_n').value);
                 var intensity = document.getElementById('iso_intensity').value;
@@ -76,6 +76,15 @@
                 var Vw = parseFloat(document.getElementById('iso_Vw').value);
                 var Vmax = parseFloat(document.getElementById('iso_Vmax').value);
                 var dmax = parseFloat(document.getElementById('iso_dmax').value);
+                if (!Number.isSafeInteger(n) || n <= 0 || ![W,H,D,Tr,Kh,A_cm2].every(function(v) {
+                    return Number.isFinite(v) && v > 0;
+                }) || ![Qd,Vw,Vmax,dmax,zeta].every(function(v) {
+                    return Number.isFinite(v) && v >= 0;
+                }) || zeta >= 1 || !Number.isFinite(n * Kh)) {
+                    out.innerHTML = '<div class="error-box">支座数量须为正整数，重量、尺寸、刚度须为正，荷载幅值非负，阻尼比在 [0,100%) 内。</div>';
+                    proc.innerHTML = '';
+                    return;
+                }
                 var st = [];
 
                 // ① 隔震层等效刚度和等效阻尼比（§12.2.4）
@@ -92,16 +101,14 @@
                 var T_eq = 2 * Math.PI * Math.sqrt(W / (K_eq * g));
                 st.push('<div class="step"><b>② 隔震结构基本自振周期 T<sub>eq</sub>（§12.2.5）</b></div>');
                 st.push('<div class="step">　　T<sub>eq</sub> = 2π·√(W / (K<sub>eq</sub>·g))</div>');
-                st.push('<div class="step">　　W = ' + (W / 1000).toFixed(0) + ' kN = ' + (W / 1000) + ' kN</div>');
+                st.push('<div class="step">　　W = ' + W + ' kN</div>');
                 st.push('<div class="step">　　K<sub>eq</sub> = ' + K_eq.toFixed(0) + ' kN/m, g = 9.81 m/s²</div>');
-                st.push('<div class="step">　　W/(K<sub>eq</sub>·g) = ' + (W / 1000) + ' × 1000 / (' + K_eq.toFixed(0) + ' × 9.81) = ' + (W / (K_eq * g)).toFixed(4) + '</div>');
+                st.push('<div class="step">　　W/(K<sub>eq</sub>·g) = ' + W + ' / (' + K_eq.toFixed(0) + ' × 9.81) = ' + (W / (K_eq * g)).toFixed(4) + '</div>');
                 st.push('<div class="step">　　<b>T<sub>eq</sub> = ' + T_eq.toFixed(3) + ' s</b></div>');
 
                 // ③ 地震影响系数（§5.1.5 表5.1.4-1/2）
                 var alpha_max_map = { '7': 0.08, '7.5': 0.12, '8': 0.16, '8.5': 0.24, '9': 0.32 };
-                var alpha_max_rare = { '7': 0.50, '7.5': 0.72, '8': 0.90, '8.5': 1.20, '9': 1.40 };
                 var alpha_max = alpha_max_map[intensity];
-                var alpha_max_r = alpha_max_rare[intensity];
 
                 var Tg_map = {
                     'I0_1': 0.20, 'I0_2': 0.25, 'I0_3': 0.30,
@@ -126,10 +133,6 @@
                 var alpha1;
                 if (T_eq <= 0.1) {
                     alpha1 = alpha_max;
-                } else if (T_eq <= Tg) {
-                    alpha1 = eta2 * alpha_max * (T_eq / Tg) * 0.45 + (1 - 0.45) * alpha_max * eta2 * (T_eq / Tg);
-                    // Simplified: alpha1 = alpha_max * (T_eq/Tg)^gamma * eta2
-                    alpha1 = alpha_max * Math.pow(T_eq / Tg, gamma) * eta2;
                 } else if (T_eq <= 5 * Tg) {
                     alpha1 = alpha_max * Math.pow(T_eq / Tg, gamma) * eta2;
                 } else {
@@ -141,8 +144,8 @@
                 st.push('<div class="step">　　多遇地震 α<sub>max</sub> = ' + alpha_max + '（烈度' + intensity + '度）</div>');
                 st.push('<div class="step">　　特征周期 T<sub>g</sub> = ' + Tg.toFixed(2) + ' s（场地' + site + '，第' + group + '组）</div>');
                 st.push('<div class="step">　　阻尼比 ζ<sub>eq</sub> = ' + (zeta_eq * 100).toFixed(1) + '% → γ = ' + gamma.toFixed(3) + ', η₂ = ' + eta2.toFixed(3) + '</div>');
-                if (T_eq <= 5 * Tg) {
-                    st.push('<div class="step">　　T<sub>g</sub> < T<sub>eq</sub> ≤ 5T<sub>g</sub>：α<sub>1</sub> = (α<sub>max</sub>/T<sub>g</sub><sup>γ</sup>) · T<sub>eq</sub><sup>γ</sup> · η₂</div>');
+                if (T_eq > 0.1 && T_eq <= 5 * Tg) {
+                    st.push('<div class="step">　　0.1 s &lt; T<sub>eq</sub> ≤ 5T<sub>g</sub>：α<sub>1</sub> = (α<sub>max</sub>/T<sub>g</sub><sup>γ</sup>) · T<sub>eq</sub><sup>γ</sup> · η₂</div>');
                     st.push('<div class="step">　　α<sub>1</sub> = (' + alpha_max + '/' + Tg.toFixed(2) + '<sup>' + gamma.toFixed(3) + '</sup>) × ' + T_eq.toFixed(3) + '<sup>' + gamma.toFixed(3) + '</sup> × ' + eta2.toFixed(3) + '</div>');
                 }
                 st.push('<div class="step">　　<b>α<sub>1</sub> = ' + alpha1.toFixed(4) + '</b></div>');
@@ -166,10 +169,9 @@
                 st.push('<div class="step">　　非隔震结构周期 T₀ ≈ ' + T0.toFixed(2) + ' s（估算）</div>');
                 st.push('<div class="step">　　非隔震 α₀ = ' + alpha0.toFixed(4) + '</div>');
                 st.push('<div class="step">　　β = α₁/α₀ = ' + alpha1.toFixed(4) + '/' + alpha0.toFixed(4) + ' = <b>' + beta.toFixed(3) + '</b></div>');
-                st.push('<div class="step">　　' + (beta < 0.45 ? '隔震后抗震措施可降低一度（§12.2.7条第3款）' : '抗震措施不降低或仅部分降低') + '</div>');
+                st.push('<div class="step">反应谱分段、以支座数量估算非隔震周期的依据均待复核，β 不得用于降低抗震措施。</div>');
 
                 // ⑤ 隔震层罕遇地震下位移验算（§12.2.7）
-                var V_iso = Vmax; // kN
                 var delta_max = dmax; // mm
                 var gamma_shear = delta_max / Tr; // 剪应变
 
@@ -181,19 +183,17 @@
                 st.push('<div class="step">　　' + (delta_max <= 0.55 * D ? '✓ Δ ≤ 0.55D（满足）' : '✗ Δ > 0.55D（不满足）') + '</div>');
 
                 // ⑥ 支座压应力验算
-                var N_per = W / n / 1000; // kN per bearing
+                var N_per = W / n; // kN per bearing
                 var A_m2 = A_cm2 * 1e-4; // cm² → m²
                 var sigma = N_per / (A_m2 * 1000); // kN/m² → kPa → MPa
                 // 罕遇地震下附加弯矩引起的压应力增大
-                var M_rare = Vmax * H / 1000; // kN·m (simplified)
-                var sigma_max = sigma + 0; // simplified
 
                 st.push('<div class="step"><b>⑥ 支座压应力验算（§L.1.2/L.2.2）</b></div>');
-                st.push('<div class="step">　　每支座竖向力 N = W/n = ' + (W / 1000) + '/' + n + ' = ' + N_per.toFixed(0) + ' kN</div>');
+                st.push('<div class="step">　　每支座竖向力 N = W/n = ' + W + '/' + n + ' = ' + N_per.toFixed(0) + ' kN</div>');
                 st.push('<div class="step">　　支座面积 A = ' + A_cm2 + ' cm² = ' + A_m2.toFixed(4) + ' m²</div>');
                 st.push('<div class="step">　　平均压应力 σ = N/A = ' + N_per + '/' + (A_m2 * 1000).toFixed(1) + ' = <b>' + sigma.toFixed(2) + ' MPa</b></div>');
                 st.push('<div class="step">　　' + (sigma <= 15 ? '✓ σ ≤ 15MPa（多遇地震满足）' : '需检查（多遇地震σ宜≤15MPa）') + '</div>');
-                st.push('<div class="step">　　罕遇地震: σ + Δσ ≤ 30 MPa（橡胶支座限值）</div>');
+                st.push('<div class="step">　　未计入附加压应力，罕遇地震压应力须另行验算。</div>');
 
                 // ⑦ 风荷载验算
                 var delta_w = Vw / (K_eq / 1000); // mm (K_eq in kN/mm)
@@ -203,22 +203,21 @@
 
                 // ⑧ 隔震层抗倾覆验算
                 var M_w = Vmax * H; // kN·m (rare earthquake)
-                var W_kN = W / 1000;
+                var W_kN = W;
                 var R = D / 2 / 1000; // m
-                var overturn_ratio = M_w / (W_kN * R);
                 st.push('<div class="step"><b>⑧ 罕遇地震抗倾覆验算（§12.2.7）</b></div>');
                 st.push('<div class="step">　　倾覆力矩 M = V<sub>max</sub>·H = ' + Vmax + ' × ' + H + ' = ' + M_w + ' kN·m</div>');
                 st.push('<div class="step">　　抗倾覆力矩 = W·R = ' + W_kN + ' × ' + R.toFixed(2) + ' = ' + (W_kN * R).toFixed(0) + ' kN·m</div>');
-                st.push('<div class="step">　　' + (M_w <= W_kN * R ? '✓ 抗倾覆满足' : '✗ 抗倾覆不满足，需增大支座间距') + '</div>');
+                st.push('<div class="step">上述 R 仅为单支座半径，整体抗倾覆须按实际支座布置另行验算。</div>');
 
                 var html = resultRow('隔震层等效刚度 K<sub>eq</sub>', (K_eq / 1000).toFixed(2) + ' kN/mm');
                 html += resultRow('等效阻尼比 ζ<sub>eq</sub>', (zeta_eq * 100).toFixed(1) + ' %');
                 html += resultRow('基本周期 T<sub>eq</sub>', T_eq.toFixed(3) + ' s');
-                html += resultRow('水平向减震系数 β', beta.toFixed(3) + (beta < 0.45 ? '（可降一度）' : '（不降或部分降）'));
+                html += resultRow('水平向减震系数 β', beta.toFixed(3) + '（模型待复核，不得据此降低抗震措施）');
                 html += resultRow('罕遇地震剪应变', (gamma_shear * 100).toFixed(1) + ' % ' + (gamma_shear <= 3.5 ? '✓' : '✗'));
                 html += resultRow('支座平均压应力', sigma.toFixed(2) + ' MPa');
                 html += resultRow('风位移', delta_w.toFixed(2) + ' mm ' + (delta_w <= 3 ? '✓' : '需检查'));
-                html += resultRow('说明', badge('badge-ok', '按GB 50011 §12计算'));
+                html += resultRow('说明', '简化估算，规范适用性待复核');
                 out.innerHTML = html;
                 proc.innerHTML = st.join('');
                 var _p = proc ? proc.closest('.proc-wrap') : document.querySelector('#view .proc-wrap'); if (_p) _p.classList.add('open');

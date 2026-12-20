@@ -45,6 +45,8 @@
                 var outP = document.getElementById('st_plat');
                 var outB = document.getElementById('st_beam');
                 var proc = document.getElementById('st_proc');
+                window._ST_RESULT = null;
+                if (!checkCalculationFields(['st_gk_floor', 'st_gk_step', 'st_gk_slab', 'st_qk'], outS, proc)) { outP.replaceChildren(); outB.replaceChildren(); return; }
                 function err(m) { outS.innerHTML = '<div class="error-box">' + m + '</div>'; outP.innerHTML = ''; outB.innerHTML = ''; proc.innerHTML = ''; return; }
 
                 var Ln = parseFloat(document.getElementById('st_Ln').value);

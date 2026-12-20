@@ -47,7 +47,7 @@
                 function err(m) { out.innerHTML = '<div class="error-box">' + m + '</div>'; proc.innerHTML = ''; var _p = proc ? proc.closest('.proc-wrap') : document.querySelector('#view .proc-wrap'); if (_p) _p.classList.remove('open'); return; }
 
                 // 输入校验
-                if (isNaN(n) || n <= 0 || !isFinite(n)) return err('桩数 n 必须大于 0。');
+                if (!Number.isSafeInteger(n) || n <= 0) return err('桩数 n 必须为正整数。');
                 if (isNaN(Ra) || Ra <= 0 || !isFinite(Ra)) return err('单桩竖向承载力特征值 Ra 必须大于 0。');
                 if (isNaN(K) || K <= 0 || !isFinite(K)) return err('安全系数 K 必须大于 0。');
                 if (isNaN(Fk) || Fk < 0 || !isFinite(Fk)) return err('竖向力 Fk 不能为负值。');
@@ -80,6 +80,10 @@
                 st.push('<div class="step">　　1.25R = 1.25×' + fmt(R,0) + ' = <b>' + fmt(R_earthq,0) + ' kN</b> → ' + tag(ok2?'ok':'err', ok2?'满足':'不满足') + '</div>');
 
                 // ④ 工况3：偏心标准组合（式5.2.2-1）
+                if ((Mk !== 0 || MEk !== 0) && (xmax === 0 || n === 1)) return err('偏心工况须提供有效的桩群力臂。');
+                Mk = Math.abs(Mk);
+                MEk = Math.abs(MEk);
+                st.push('<div class="step">按对称桩位及弯矩绝对值计算两端反力。</div>');
                 var Nkmax = Nk + Mk * xmax / SigmaX2;
                 var R_ecc = 1.2 * R;
                 var ok3 = Nkmax <= R_ecc;
@@ -97,13 +101,15 @@
                 st.push('<div class="step">　　= ' + fmt(NEk,1) + ' + ' + MEk + '×' + xmax + '/' + SigmaX2 + ' = <b>' + fmt(NEkmax,1) + ' kN</b></div>');
                 st.push('<div class="step">　　1.5R = 1.5×' + fmt(R,0) + ' = <b>' + fmt(R_ecc_eq,0) + ' kN</b> → ' + tag(ok4?'ok':'err', ok4?'满足':'不满足') + '</div>');
 
-                var allOk = ok1 && ok2 && ok3 && ok4;
+                var minReaction = Math.min(Nk - Mk*xmax/SigmaX2, NEk - MEk*xmax/SigmaX2);
+                var allOk = ok1 && ok2 && ok3 && ok4 && minReaction >= 0;
                 var html = resultRow('单桩极限承载力 Q<sub>uk</sub>', fmt(Quk,0) + ' kN');
                 html += resultRow('单桩特征值 R<sub>a</sub>', fmt(Ra,0) + ' kN');
                 html += resultRow('标准轴心 N<sub>k</sub>/R', fmt(Nk,1) + '/' + fmt(R,0) + ' ' + badge(ok1?'badge-ok':'badge-err', ok1?'✓' : '✗'));
                 html += resultRow('地震轴心 N<sub>Ek</sub>/1.25R', fmt(NEk,1) + '/' + fmt(R_earthq,0) + ' ' + badge(ok2?'badge-ok':'badge-err', ok2?'✓' : '✗'));
                 html += resultRow('偏心标准 N<sub>kmax</sub>/1.2R', fmt(Nkmax,1) + '/' + fmt(R_ecc,0) + ' ' + badge(ok3?'badge-ok':'badge-err', ok3?'✓' : '✗'));
                 html += resultRow('偏心地震 N<sub>Ekmax</sub>/1.5R', fmt(NEkmax,1) + '/' + fmt(R_ecc_eq,0) + ' ' + badge(ok4?'badge-ok':'badge-err', ok4?'✓' : '✗'));
+                html += resultRow('两组合最小反力', fmt(minReaction,1) + ' kN ' + (minReaction < 0 ? tag('err','出现拉力，须另验抗拔') : ''));
                 html += resultRow('综合判定', badge(allOk?'badge-ok':'badge-err', allOk?'桩基承载力满足' : '桩基承载力不满足'));
                 html += resultRow('依据', badge('badge-ok', 'GB 55003-2021 §5.2'));
                 out.innerHTML = html;

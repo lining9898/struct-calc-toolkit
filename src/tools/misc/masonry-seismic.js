@@ -45,6 +45,7 @@
             function calc() {
                 var out = document.getElementById('ms_result');
                 var proc = document.getElementById('ms_proc');
+                if (!checkCalculationFields(['ms_fv', 'ms_sigma0', 'ms_A'], out, proc, ['ms_fv', 'ms_A'])) return;
                 var type = document.getElementById('ms_type').value;
                 var fv = parseFloat(document.getElementById('ms_fv').value);
                 var sigma0 = parseFloat(document.getElementById('ms_sigma0').value);

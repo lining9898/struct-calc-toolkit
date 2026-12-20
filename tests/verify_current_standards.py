@@ -2,14 +2,14 @@ from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from functools import partial
 from threading import Thread
 from pathlib import Path
-import json,math,zipfile
+import json,math,zipfile,os
 from playwright.sync_api import sync_playwright
 class Quiet(SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 root=Path(__file__).resolve().parents[1]
 s=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(root)));Thread(target=s.serve_forever,daemon=True).start()
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);page=b.new_page();errs=[];page.on('pageerror',lambda e:errs.append(str(e)))
+ b=p.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox']);page=b.new_page();errs=[];page.on('pageerror',lambda e:errs.append(str(e)))
  page.goto('http://127.0.0.1:'+str(s.server_port));page.wait_for_timeout(200)
  items=page.evaluate('Object.entries(TOOLS).map(([id,t])=>({id,title:t.title,meta:t.meta}))')
  (root/'audit').mkdir(exist_ok=True);(root/'audit/tool-inventory.json').write_text(json.dumps(items,ensure_ascii=False,indent=2))
@@ -30,22 +30,24 @@ with sync_playwright() as p:
   c=(low+high)/2;sigma=min(360,660*(1-40/c));force=14.3*300*.8*c+sigma*1000
   if force>360*1473:high=c
   else:low=c
- c=(low+high)/2;x=.8*c;sigma=min(360,660*(1-40/c));mu=(14.3*300*x*(560-x/2)+sigma*1000*(560-40))/1e6
+ c=(low+high)/2;x=.8*c;sigma=min(360,660*(1-40/c))
+ assert x < 2*40
+ mu=360*1473*(560-40)/1e6  # short compression zone, 6.2.14
  assert abs(r['xActual']-x)<1e-6 and abs(r['sigmaSp']-sigma)<1e-6 and abs(r['Mu']-mu)<1e-6
  assert 'β1' in page.locator('#r_proc').inner_text()
  book=page.evaluate('buildWordCalcBookHtml(currentCalcBook)');assert '6.2.7' in book and 'β<sub>1</sub>' in book
  # Invalid current-edition material combination.
  page.locator('#r_con').select_option('C25');page.locator('#r_reb').select_option('HRB500');page.locator('#r_calc').click()
  assert '不得低于 C30' in page.locator('#r_result').inner_text();assert page.locator('#r_proc').inner_text()==''
- # Over-reinforced report must show actual equilibrium depth and use a distinct boundary estimate.
+ # Over-reinforced report must show actual equilibrium depth and withhold capacity.
  page.locator('#r_reset').click();page.locator('#r_As').fill('9000');page.locator('#r_calc').click();r=page.evaluate('_BR_RESULT')
- assert r['over'] and r['xActual']>r['x']
- assert '界限承载力估算' in page.locator('#r_proc').inner_text()
+ assert r['over'] and r['xActual']>560*r['xi_b'] and r['Mu'] is None
+ assert '不提供可用于设计' in page.locator('#r_proc').inner_text()
  # Axial cap and required reinforcement including net-area branch.
  page.evaluate("goTool('column-axial')");page.locator('#c_reb').select_option('HRB500');page.locator('#c_N').fill('4000');page.locator('#c_calc').click()
  r=page.evaluate('_CA_RESULT');assert r['fyp']==400
  demand=4000*1000/(.9*r['phi'])-14.3*160000;req=demand/(400-14.3)
- row=page.locator('.result-item').filter(has_text='所需纵筋面积');assert str(round(req)) in row.inner_text(),(req,row.inner_text())
+ row=page.locator('#c_result .result-item').filter(has_text='所需纵筋面积');assert str(round(req)) in row.inner_text(),(req,row.inner_text())
  page.locator('#c_l0').fill('21000');page.locator('#c_calc').click();assert '超过表' in page.locator('#c_result').inner_text()
  # Rebar geometry and input integrity.
  page.evaluate("goTool('rebar-area')");assert '1256.6' in page.locator('#ra_area_out').inner_text()
@@ -84,6 +86,6 @@ with sync_playwright() as p:
  assert 'β' in exported and 'w:vertAlign w:val="subscript"' in exported and '6.2.7' in exported
  for item in items:page.evaluate('(id)=>goTool(id)',item['id'])
  assert not errs,errs
- print('PASS: 68 tool render smoke; independent beam/column/punching/load checks; material/input limits; foundation minima; actual Word export. This is not a full normative audit of 68 tools.')
+ print(f'PASS: {len(items)} tool render smoke; independent beam/column/punching/load checks; material/input limits; foundation minima; actual Word export. This is not a full normative audit of {len(items)} tools.')
  b.close()
 s.shutdown()

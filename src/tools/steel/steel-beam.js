@@ -320,13 +320,13 @@
 
             function toggleCustom() {
                 var t = document.getElementById('sb_secType').value;
-                var hs = document.getElementById('sb_hSection').parentElement.parentElement;
-                var iss = document.getElementById('sb_iSection').parentElement.parentElement;
+                var hs = document.getElementById('sb_hSection').closest('.field');
+                var iss = document.getElementById('sb_iSection').closest('.field');
                 hs.style.display = (t === 'H') ? '' : 'none';
                 iss.style.display = (t === 'I') ? '' : 'none';
                 var fields = ['sb_h','sb_b','sb_tw','sb_tf'];
                 for (var i = 0; i < fields.length; i++) {
-                    var el = document.getElementById(fields[i]).parentElement.parentElement;
+                    var el = document.getElementById(fields[i]).closest('.field');
                     el.style.display = (t === 'custom') ? '' : 'none';
                 }
                 calc();

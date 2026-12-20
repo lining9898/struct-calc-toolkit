@@ -35,6 +35,7 @@
             function calc() {
                 var out = document.getElementById('bt_result');
                 var proc = document.getElementById('bt_proc');
+                if (!checkCalculationFields(['bt_ck', 'bt_phik', 'bt_b', 'bt_d', 'bt_gamma', 'bt_gammaM', 'bt_Fk', 'bt_Mk', 'bt_l'], out, proc, ['bt_b', 'bt_l'])) return;
                 var ck = parseFloat(document.getElementById('bt_ck').value);
                 var phik = parseFloat(document.getElementById('bt_phik').value);
                 var b = parseFloat(document.getElementById('bt_b').value);

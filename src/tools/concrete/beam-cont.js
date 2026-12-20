@@ -39,10 +39,13 @@
         bind: function () {
             var nInput = document.getElementById('cb_n');
             var spansDiv = document.getElementById('cb_spans');
-            function renderSpans() {
-                var n = parseInt(nInput.value) || 3;
-                if (n < 2) n = 2; if (n > 10) n = 10;
-                nInput.value = n;
+            function renderSpans(preserve) {
+                var n = Number(nInput.value);
+                if (!Number.isInteger(n) || n < 2 || n > 10) return;
+                var previous = {};
+                if (preserve) spansDiv.querySelectorAll('input').forEach(function (input) {
+                    previous[input.id] = input.value;
+                });
                 var defL = [4.5, 5.0, 4.5, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0];
                 var defG = [12, 12, 12, 12, 12, 12, 12, 12, 12, 12];
                 var defQ = [8, 8, 8, 8, 8, 8, 8, 8, 8, 8];
@@ -57,8 +60,12 @@
                     h += '</div>';
                 }
                 spansDiv.innerHTML = h;
+                Object.keys(previous).forEach(function (id) {
+                    var field = document.getElementById(id);
+                    if (field) field.value = previous[id];
+                });
             }
-            nInput.addEventListener('change', function () { renderSpans(); calc(); });
+            nInput.addEventListener('change', function () { renderSpans(true); calc(); });
 
             // 三弯矩方程：已知每跨均布线荷载 (设计值)，求各中间支座弯矩
             // 对于等截面连续梁（EI 常数），三弯矩方程：
@@ -139,8 +146,8 @@
                 var proc = document.getElementById('cb_proc');
                 function err(m) { outSup.innerHTML = '<div class="error-box">' + m + '</div>'; outMid.innerHTML = ''; outSh.innerHTML = ''; proc.innerHTML = ''; return; }
 
-                var n = parseInt(document.getElementById('cb_n').value);
-                if (n < 2 || n > 10) return err('跨数应在 2~10 之间。');
+                var n = Number(nInput.value);
+                if (!Number.isInteger(n) || n < 2 || n > 10) return err('跨数应在 2~10 之间。');
                 var b = parseFloat(document.getElementById('cb_b').value);
                 var h = parseFloat(document.getElementById('cb_h').value);
                 var asV = parseFloat(document.getElementById('cb_as').value);

@@ -153,7 +153,7 @@
                 out.innerHTML = html;
                 proc.innerHTML = st.join('');
                 var _p = proc ? proc.closest('.proc-wrap') : document.querySelector('#view .proc-wrap'); if (_p) _p.classList.add('open');
-                window._PC_RESULT = { N_theta_max: N_theta_max, Mv_bot: Mv_bot, As_h: As_use_h, As_v: useAs_v, w_max: w_max_h, steps: st.join('') };
+                window._POOL_CIRC_RESULT = { N_theta_max: N_theta_max, Mv_bot: Mv_bot, As_h: As_use_h, As_v: useAs_v, w_max: w_max_h, steps: st.join('') };
             }
             function reset() {
                 ['pc_D','pc_H','pc_h','pc_hw','pc_gammaW','pc_as_h','pc_as_v'].forEach(function (id) {
