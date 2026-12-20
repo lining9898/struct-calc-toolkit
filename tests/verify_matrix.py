@@ -102,6 +102,15 @@ def exercise(page):
     issues.clear()
     page.locator('#bl_calc').click()
     assert page.evaluate('canExportCalculation()')
+    page.evaluate("goTool('isolation')")
+    from math import pi, sqrt
+    for count in [1, 4, 16, 36]:
+        page.evaluate('n => {iso_n.value=n; iso_calc.click()}', count)
+        # SI 复算，重量换成 N，单支座刚度换成 N/m。
+        period = 2*pi*sqrt((60000000/9.81)/(count*1500000))
+        assert f'{period:.3f} s' in page.locator('#iso_result').inner_text()
+    page.evaluate('iso_n.value=2.5; iso_calc.click()')
+    assert not page.locator('#iso_proc').text_content()
     verify_steel(page)
     verify_piles_and_spans(page)
     tools = page.evaluate("Object.keys(TOOLS)")
